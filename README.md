@@ -1,26 +1,76 @@
+<div align="center">
+
 # Aozora Power Armor Manager Ultimate Edition
+### 青空动力甲仓库终极版
 
-**Fallout 4 · v1.0.0** · [简体中文](README.zh-CN.md) · [Download v1.0.0](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/github/v/release/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition?style=flat-square&color=508772)](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/latest)
+![Fallout 4](https://img.shields.io/badge/Game-Fallout%204-435c61?style=flat-square)
+![UI](https://img.shields.io/badge/UI-Scaleform%20%2F%20AS3-588d78?style=flat-square)
+![Input](https://img.shields.io/badge/Input-Keyboard%20%7C%20Mouse%20%7C%20Controller-8a7960?style=flat-square)
 
-Keep your favorite suit one hotkey away. Store up to 50 power armor frames, name the regular bays, and deploy the original suits with their equipped parts. Bay 01 stays linked to your primary armor so you can recall it after stepping out.
+**[Download English main file](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.0/AozoraPowerArmorManagerUE_1.0.0_EN_MO2.zip)** · [简体中文](README.zh-CN.md) · [Releases](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/latest) · [Report a bug](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/issues)
 
-## Installation
+</div>
 
-1. Use the Fallout 4 Script Extender (F4SE) and Address Library for F4SE Plugins matching your game runtime. Install Mod Configuration Menu (MCM) for settings and hotkeys. Back up the save and its matching F4SE co-save.
-2. Disable the legacy PowerArmorMgr plugin and earlier test packages, including Hover 01. Do not run both armor managers together. Retrieve stored armor in the old manager before switching. Legacy save migration is not verified.
-3. Install **AozoraPowerArmorManagerUE_1.0.0_EN_MO2.zip** in Mod Organizer 2. Enable AozoraPowerArmorManager.esp and launch through F4SE. The Simplified Chinese patch is optional.
+Keep your favorite suit one hotkey away. Bind it to **Bay 01**, deploy it when you need it, then step out and recall it. The other **49 bays** hold the rest of your collection, with a custom name for each bay.
 
-## First use
+![Two power armor frames in Sanctuary beside the warehouse menu, with an X-01 selected in Bay 07](docs/images/warehouse.jpg)
 
-- Aim at an unoccupied frame and open the warehouse from your inventory. You can also assign warehouse and primary armor hotkeys in MCM.
-- If the wrong frame is targeted, open Nearby with **T / RB**. Hover to preview and click a row or press **E / A** to select. Check the displayed target before storing.
-- Use bay **01** for your primary armor. The primary hotkey deploys or recalls the bound frame. Deploy it before unbinding. Bays **02–50** become available again after deployment.
-- Use **R / X** for details and **Q / Y** for context actions. MCM controls the two inventory launchers, voice, colors and target marker.
+*Interface preview with sample bay names. The menu uses Fallout 4’s native Scaleform UI, built with SWF and ActionScript 3.*
 
-## Compatibility and support
+<details>
+<summary>Preview three of the six color presets</summary>
 
-The DLL declares support for 1.10.162, 1.10.163, 1.10.980, 1.10.984 and 1.11.137, 159, 169, 191, 221 and 240. Most in-game testing was on **1.10.163**. Other runtimes have not received equivalent coverage.
+<p align="center">
+  <img src="docs/images/green.png" width="30%" alt="Green">
+  <img src="docs/images/amber.png" width="30%" alt="Amber">
+  <img src="docs/images/lavender.png" width="30%" alt="Lavender">
+</p>
 
-Use a clear, level landing area. If a bay is protected, save a separate copy of your current files and use Check / Restore. Avoid repeatedly triggering deployment or overwriting a known-good save. For bug reports include the game and F4SE versions, mod version, bay number, steps and the relevant part of AozoraPowerArmorManager.log from Documents/My Games/Fallout4/F4SE. Remove personal information before posting.
+</details>
 
-See [release notes](CHANGELOG.md), [MIT license](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/blob/main/LICENSE) and [third-party notices](licenses/NOTICE.md). The source distribution includes a build guide in docs/BUILD.md.
+## Install with Mod Organizer 2
+
+Install [F4SE](https://f4se.silverlock.org/) and [Address Library for F4SE Plugins](https://www.nexusmods.com/fallout4/mods/47327) for your game version. Use [Mod Configuration Menu](https://www.nexusmods.com/fallout4/mods/21497) to assign hotkeys and customize the interface.
+
+| File | Who needs it | MO2 priority |
+| --- | --- | --- |
+| **[English main file](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.0/AozoraPowerArmorManagerUE_1.0.0_EN_MO2.zip)** | Everyone | Install first |
+| [简体中文补丁](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.0/AozoraPowerArmorManagerUE_1.0.0_CHS_Patch_MO2.zip) | Simplified Chinese players | Place below the main file in the left pane |
+
+Enable `AozoraPowerArmorManager.esp` once and launch the game through F4SE.
+
+## Your first deployment
+
+1. **Choose a frame.** Stand near an unoccupied suit and open **Aozora Power Armor - Warehouse** from the Pip-Boy’s Aid tab. If several suits are together, open **Nearby** and hover over a row to preview it. Click the row to confirm.
+2. **Choose a bay.** Bind the selected frame to **01** for quick access, or store it in **02–50**. The warehouse moves the original frame with its equipped parts.
+3. **Deploy on clear ground.** Ordinary bays become free when you deploy their frames. Bay 01 stays linked. Step out before recalling your primary suit, and deploy it before unbinding.
+
+## Controls
+
+| Warehouse action | Keyboard | Controller |
+| --- | :---: | :---: |
+| Select a bay | W / S or ↑ / ↓ | D-pad ↑ / ↓ |
+| Change page | A / D or ← / → | D-pad ← / → |
+| Store, deploy, recall or confirm | E | A |
+| Browse nearby frames | T | RB |
+| Inspect equipped parts | R | X |
+| Bind, unbind or rename | Q | Y |
+| Back or close | Esc / Tab | B |
+
+**Prefer a hotkey?** In MCM, assign separate keys for the warehouse and your primary suit. You can also toggle the two Aid items independently, follow the HUD color or select a preset, choose a target marker, and switch between English and Chinese voices.
+
+<details>
+<summary>Compatibility, save safety and troubleshooting</summary>
+
+The plugin declares support for Fallout 4 **1.10.162, 1.10.163, 1.10.980, 1.10.984, 1.11.137, 1.11.159, 1.11.169, 1.11.191 and 1.11.240**. Most in-game testing was on 1.10.163.
+
+- Keep the save and its matching F4SE co-save together. If you use `PowerArmorMgr.dll`, retrieve your frames before switching. The two managers cannot run together.
+- If a bay is protected, use **Check / Restore** and keep a known-good save.
+- For [bug reports](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/issues), include the game and F4SE versions, bay number, steps and the relevant lines from `Documents/My Games/Fallout4/F4SE/AozoraPowerArmorManager.log`. Remove personal information before sharing.
+
+</details>
+
+---
+
+[Build guide](docs/BUILD.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE) · [Third-party notices](licenses/NOTICE.md)
