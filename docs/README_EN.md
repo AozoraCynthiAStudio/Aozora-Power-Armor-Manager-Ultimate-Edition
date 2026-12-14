@@ -62,10 +62,12 @@ When several frames are parked together, open **Nearby** with **T / RB**. Hover 
 
 [Mod Configuration Menu](https://www.nexusmods.com/fallout4/mods/21497) is optional. It provides separate hotkeys for the warehouse and primary suit, plus appearance and audio settings.
 
+**The author has tested the mod in-game on both Fallout 4 OG and AE.**
+
 <details>
 <summary>Compatibility, saves and troubleshooting</summary>
 
-The plugin declares support for 1.10.162, 1.10.163, 1.10.980, 1.10.984, 1.11.137, 1.11.159, 1.11.169, 1.11.191, 1.11.221 and 1.11.240. Most in-game testing was on 1.10.163.
+The plugin declares support for 1.10.162, 1.10.163, 1.10.980, 1.10.984, 1.11.137, 1.11.159, 1.11.169, 1.11.191, 1.11.221 and 1.11.240.
 
 - If you use `PowerArmorMgr.dll`, retrieve stored frames before disabling it. The two managers cannot run together.
 - Back up the save and matching `.f4se` file together. If a bay is protected, use **Check / Restore** and keep your known-good save.
