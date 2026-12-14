@@ -1,0 +1,10 @@
+build/
+src/native/.xmake/
+src/native/build/
+.vs/
+*.user
+*.pdb
+*.log
+*.fos
+*.f4se
+*.dmp

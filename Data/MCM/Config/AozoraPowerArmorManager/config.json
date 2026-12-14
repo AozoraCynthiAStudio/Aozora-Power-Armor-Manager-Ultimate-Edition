@@ -1,0 +1,134 @@
+{
+  "modName": "AozoraPowerArmorManager",
+  "displayName": "$APMU_AOZORA_POWER_ARMOR_MANAGER",
+  "minMcmVersion": 1,
+  "content": [
+    {
+      "type": "section",
+      "text": "$APMU_HOTKEYS"
+    },
+    {
+      "id": "APAM_MenuHotkey",
+      "type": "hotkey",
+      "text": "$APMU_OPEN_CLOSE_WAREHOUSE",
+      "valueOptions": {
+        "allowModifierKeys": true
+      }
+    },
+    {
+      "id": "APAM_PrimaryHotkey",
+      "type": "hotkey",
+      "text": "$APMU_DEPLOY_RECALL_PRIMARY_ARMOR",
+      "valueOptions": {
+        "allowModifierKeys": true
+      }
+    },
+    {
+      "type": "section",
+      "text": "$APMU_INVENTORY_LAUNCHERS"
+    },
+    {
+      "id": "bWarehouseLauncherEnabled:General",
+      "type": "switcher",
+      "text": "$APMU_WAREHOUSE_LAUNCHER",
+      "help": "$APMU_OPENS_THE_WAREHOUSE_AUTOMATICALLY_RESTORED_WHEN_ENABLED_REMOVED_FROM_THE_INVENTORY_WHEN_DISABLED",
+      "valueOptions": {
+        "sourceType": "ModSettingBool",
+        "default": true
+      }
+    },
+    {
+      "id": "bPrimaryLauncherEnabled:General",
+      "type": "switcher",
+      "text": "$APMU_PRIMARY_ARMOR_LAUNCHER",
+      "help": "$APMU_DEPLOYS_OR_RECALLS_THE_ARMOR_BOUND_TO_THE_PRIMARY_BAY_AUTOMATICALLY_RESTORED_WHEN_ENABLED_REMOVED_FROM_THE_INVENTORY_WHEN_DISABLED",
+      "valueOptions": {
+        "sourceType": "ModSettingBool",
+        "default": true
+      }
+    },
+    {
+      "type": "section",
+      "text": "$APMU_ACCENT_COLOR"
+    },
+    {
+      "id": "iThemeColorMode:General",
+      "text": "$APMU_ACCENT_COLOR_SOURCE",
+      "help": "$APMU_FOLLOW_THE_GAME_HUD_COLOR_OR_USE_A_BUILT_IN_PALETTE",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "default": 0,
+        "options": [
+          "$APMU_FOLLOW_HUD",
+          "$APMU_BUILT_IN_PALETTE"
+        ]
+      },
+      "type": "dropdown"
+    },
+    {
+      "id": "iThemeColorPreset:General",
+      "text": "$APMU_BUILT_IN_PALETTE",
+      "help": "$APMU_USED_WHEN_BUILT_IN_PALETTE_IS_SELECTED",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "default": 4,
+        "options": [
+          "$APMU_WASTELAND_GREEN",
+          "$APMU_AMBER",
+          "$APMU_ICE_BLUE",
+          "$APMU_RUST_RED",
+          "$APMU_LAVENDER",
+          "$APMU_MOON_WHITE"
+        ]
+      },
+      "type": "dropdown"
+    },
+    {
+      "id": "iTargetMarkerStyle:General",
+      "type": "dropdown",
+      "text": "$APMU_MARKER_STYLE",
+      "help": "$APMU_MARKER_HELP",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "default": 1,
+        "options": [
+          "$APMU_MARKER_VANILLA",
+          "$APMU_MARKER_MASCOT"
+        ]
+      }
+    },
+    {
+      "type": "section",
+      "text": "$APMU_VOICE"
+    },
+    {
+      "id": "bMuteWarehouseVoice:General",
+      "type": "switcher",
+      "text": "$APMU_MUTE_WAREHOUSE_VOICE",
+      "help": "$APMU_SILENCES_WAREHOUSE_VOICE_ANNOUNCEMENTS_AND_KEEPS_THE_SELECTED_VOICE_PACK",
+      "valueOptions": {
+        "sourceType": "ModSettingBool",
+        "default": false
+      }
+    },
+    {
+      "id": "iVoicePack:General",
+      "type": "dropdown",
+      "text": "$APMU_WAREHOUSE_VOICE",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "$APMU_OFF",
+          "$APMU_ENGLISH_FEMALE",
+          "$APMU_ENGLISH_MALE",
+          "$APMU_CHINESE_FEMALE",
+          "$APMU_CHINESE_MALE"
+        ],
+        "default": 1
+      }
+    }
+  ],
+  "pluginRequirements": [
+    "AozoraPowerArmorManager.esp"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "modName": "AozoraPowerArmorManager",
+  "keybinds": [
+    {
+      "id": "APAM_MenuHotkey",
+      "desc": "$APMU_OPEN_CLOSE_AOZORA_POWER_ARMOR_MANAGER",
+      "action": {
+        "type": "CallGlobalFunction",
+        "script": "AozoraPowerArmorManager",
+        "function": "OnMenuHotkey"
+      }
+    },
+    {
+      "id": "APAM_PrimaryHotkey",
+      "desc": "$APMU_DEPLOY_RECALL_BOUND_PRIMARY_ARMOR",
+      "action": {
+        "type": "CallGlobalFunction",
+        "script": "AozoraPowerArmorManager",
+        "function": "OnPrimaryHotkey"
+      }
+    }
+  ]
+}
