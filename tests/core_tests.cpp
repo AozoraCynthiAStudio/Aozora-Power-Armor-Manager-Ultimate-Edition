@@ -3,11 +3,16 @@
 #include "PowerArmorCore/MarkerSettle.h"
 #include "PowerArmorCore/ServiceClock.h"
 #include "PowerArmorCore/NativeDeploy.h"
+#include "PowerArmorCore/DeployRoute.h"
 #include "PowerArmorCore/InteractionPolicy.h"
 #include "PowerArmorCore/ProbeCadence.h"
 #include "PowerArmorPersistence/Codec.h"
 #include "PowerArmorUIBridge/InputFence.h"
 #include "PowerArmorUIBridge/NumericArgument.h"
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include "PowerArmorUIBridge/Locale.h"
 #include <iostream>
 #include <stdexcept>
 #include <limits>
@@ -40,14 +45,46 @@ void ReplaceSavedName(std::vector<std::byte>& bytes,std::string_view from,std::s
 void TestLanding(){
     struct Point {float x,y,z;};
     for(bool retry:{false,true}) {
-        const auto search=[&](float wall,float ceiling,bool support) {
+        const auto search=[&](float wall,float ceiling,bool support,bool indoor=false) {
             return Core::SearchLanding(Point{0,0,0},0.f,retry,[=](Point a,Point b,float& fraction){
                 if((a.y<wall && b.y>=wall)||(a.y>=wall && b.y<wall)) {fraction=0.5f;return true;}
                 if(a.z<ceiling && b.z>=ceiling){fraction=0.5f;return true;}
                 if(support && a.z>0 && b.z<=0){fraction=a.z/(a.z-b.z);return true;}
                 return false;
-            });
+            },true,nullptr,indoor);
         };
+        int casts=0;
+        auto noHit=[&](Point,Point,float&){++casts;return false;};
+        auto forced=Core::SearchLanding(Point{12,13,14},0.f,retry,noHit,false);
+        Check(casts==0 && forced.size()==7 && forced[1]==12 && forced[2]==(retry?203.f:188.f) &&
+              forced[3]==18,"unchecked initial and retry skip all collision casts");
+        Check(Core::SearchLanding(Point{0,0,0},std::numeric_limits<float>::infinity(),retry,noHit,false).size()==1,"invalid heading blocked");
+        Core::LandingStats stats;
+        Check(Core::SearchLanding(Point{0,0,0},0.f,retry,noHit,true,&stats).size()==1 && stats.ground==27,
+            "no collision data diagnosed on every candidate");
+        Check(search(1000,140,true,true).size()==7 && search(1000,140,true).size()==1,"indoor fallback only");
+        Check(search(20,140,true,true).size()==1 && search(1000,108,true,true).size()==1,"compact wall and ceiling");
+        Check(search(1000,120,true,true).size()==7,"central clearance below old envelope");
+        Check(search(1000,500,false,true).size()==1,"body fallback still requires ground");
+        for (bool intersect:{false,true}) {
+            Core::LandingStats body;
+            auto room=Core::SearchLanding(Point{0,0,0},0.f,retry,[=](Point a,Point b,float& f){
+                if(a.z>0 && b.z<=0){f=a.z/(a.z-b.z);return true;}
+                if(a.z==65 && b.z==65) return true;
+                return intersect && a.z==70 && b.z==70;
+            },true,&body,true);
+            Check(intersect ? room.size()==1 && body.span==27 : room.size()==7 && body.bodyOnly,
+                "allow rail but reject wall intersecting body");
+        }
+        for (float obstacle:{18.f,60.f}) {
+            Core::LandingStats statsRoom;
+            auto room=Core::SearchLanding(Point{0,0,0},0.f,retry,[=](Point a,Point b,float& f){
+                if(a.z>0 && b.z<=0){f=a.z/(a.z-b.z);return true;}
+                return (a.z<obstacle && b.z>obstacle) || (a.z==obstacle && b.z==obstacle);
+            },true,&statsRoom,true);
+            Check(obstacle==18.f ? room.size()==7 && statsRoom.bodyOnly : room.size()==1,
+                "ignore low clutter but block torso obstruction");
+        }
         auto open=search(1000,500,true);
         Check(open.size()==7 && open[2]==(retry?190.f:175.f),"open ground preserves distance order");
         Check(search(20,500,true).size()==1,"cannot place through a wall inside 64 units");
@@ -65,6 +102,55 @@ void TestLanding(){
 }
 int main(){try{
     TestLanding();
+    {
+        using Path=Core::DeployRoute;
+        const auto lookup=[](std::uint32_t id,std::string_view plugin)->std::uint32_t {
+            if(plugin=="DLCCoast.esm") return 0x07000000u+id;
+            if(plugin=="DLCNukaWorld.esm") return 0x0A000000u+id;
+            return 0;
+        };
+        auto route=[&](std::uint32_t world){return Core::FirstRoute(true,true,true,world,lookup);};
+        Check(Core::FirstRoute(true,true,false,0,lookup)==Path::Native,"interior native");
+        Check(Core::FirstRoute(false,true,true,0x3c,lookup)==Path::Local,"disabled local placement preserved");
+        Check(Core::FirstRoute(true,false,true,0x3c,lookup)==Path::Papyrus,"explicit script override");
+        for(auto world:{0x3cu,0x07000b0fu,0x0a00290fu,0x0a052931u,0x0a053c58u})
+            Check(route(world)==Path::Native,"Commonwealth and playable DLC worlds");
+        for(auto world:{0xa7ff4u,0x09000b0fu,0x07004ea4u,0x12345678u,0u})
+            Check(route(world)==Path::Papyrus,"independent worlds script first");
+        for(auto first:{Path::Native,Path::Papyrus}){
+            Core::DeployPlan plan{first};
+            for(unsigned mask=0;mask<31;++mask)
+                Check(!plan.TryOther(mask&1,mask&2,mask&4,mask&8,mask&16) && !plan.switched &&
+                    plan.route==first,"unsafe retry rejected");
+            Check(plan.TryOther(true,true,true,true,true) && plan.route!=first,"safe route switch");
+            Check(!plan.TryOther(true,true,true,true,true) && plan.route!=first,"at most one switch");
+        }
+        Pose original; original.cellID=0x7600080b;
+        Pose changed=original;changed.disabled=true;changed.angle[2]=1.5f;
+        Check(Core::AtBayOrigin(original,changed),"visibility and heading alone are not transfer");
+        changed.position[1]=20.f;
+        Check(!Core::AtBayOrigin(original,changed),"different position blocks retry");
+        changed=original;changed.cellID=0;
+        Check(!Core::AtBayOrigin(original,changed),"unknown parent blocks retry");
+        changed=original;changed.worldID=0x3c;
+        Check(!Core::AtBayOrigin(original,changed),"world change blocks retry");
+    }
+    {
+        namespace L=Aozora::PA::UI::Locale;
+        Check(L::Candidates("RU")==std::vector<std::string>{"en","ru"},"language suffix");
+        Check(L::Candidates("zh-CN")==std::vector<std::string>{"en","cn","zh-cn"},"CHS suffix");
+        Check(L::Candidates("de_DE")==std::vector<std::string>{"en","de","de_de"},"regional suffix");
+        Check(L::Code("../xx")=="en","unsafe suffix rejected");
+        Check(L::Decode("\xef\xbb\xbfПривет")=="Привет" && L::Decode("仓库")=="仓库","UTF-8 variants");
+        std::wstring text=L"\ufeffПривет 仓库";
+        Check(L::Decode(std::string_view(reinterpret_cast<const char*>(text.data()),text.size()*2))=="Привет 仓库","UTF16LE BOM");
+        Check(L::Decode("\xff\xfeX").empty() && L::Decode("\xc0\xaf").empty(),"malformed bytes rejected");
+        Check(L::Decode(std::string(70000,'x')).size()==70000 && L::Decode(std::string(L::Limit+1,'y')).empty(),"translation cap");
+        L::Table table;
+        L::Merge(table,"$APMU_A\tOne\r\n$APMU_B\tTwo\n");
+        L::Merge(table,"$APMU_A\tОдин\n$APMU_B\t \n$FOREIGN\tIgnore");
+        Check(L::Flatten(table)=="$APMU_A\tОдин\n$APMU_B\tTwo\n","per-key language fallback");
+    }
     {
         Core::MarkerSettle marker;
         Check(!marker.Update(true,true,.24f,.58f),"left preview hidden while camera turns");
@@ -114,6 +200,12 @@ int main(){try{
     Check(Begin(data,1,Action::BindPrimary,data.slots[0].revision,0xff009999,5,8,pose)==Error::None,"bind primary");
     auto& primary=data.slots[0];primary.journal.phase=Phase::Mutating;
     Check(Commit(data,1,5,true,true)==Error::None && primary.state==SlotState::PrimaryDeployed,"primary binding retained in world");
+    {
+        auto copy=data;
+        Pose detached{}; detached.resolved=false;
+        Check(Begin(copy,1,Action::UnbindPrimary,primary.revision,primary.frameID,6,8,detached)==Error::ReferenceMissing,"no detached unbind");
+        Check(Begin(copy,1,Action::Recall,primary.revision,primary.frameID,6,8,detached)==Error::None && ValidRepository(copy),"detached recall journal");
+    }
     Check(Begin(data,1,Action::Recall,primary.revision,primary.frameID,6,8,pose)==Error::None,"recall bound identity");
     primary.journal.phase=Phase::Verifying;Check(Commit(data,1,6,true,true)==Error::None,"recall commits");
     pose.disabled=true;
@@ -450,6 +542,14 @@ int main(){try{
     Check(choose(IS::NoValue,0,IS::ResolveFailed,0,0)==TC::Conflict,"unresolved container is not no target");
     Check(choose(IS::Target,123,IS::NoValue,0,0)==TC::Activation,"activation-only path preserved");
     Check(choose(IS::NoValue,0,IS::NoValue,0,0)==TC::None,"looking away never reuses previous target");
+    {
+        using namespace std::chrono_literals;
+        Core::ProbeCadence missed;
+        auto time=Core::ProbeCadence::Clock::time_point{};
+        missed.CaptureMiss();
+        Check(missed.SampleDue(time) && !missed.SampleDue(time+84ms) && missed.SampleDue(time+85ms),"first miss quick resample");
+        Check(missed.SampleDue(time+170ms) && !missed.SampleDue(time+419ms) && missed.SampleDue(time+420ms),"resume normal sampling");
+    }
     Core::ProbeCadence probeRate;auto probeTime=Core::ProbeCadence::Clock::time_point{};
     Check(probeRate.SampleDue(probeTime),"first probe sample is immediate");
     Check(!probeRate.SampleDue(probeTime+std::chrono::milliseconds(100)),"probe cannot query every frame");

@@ -3,6 +3,7 @@
 #include "RE/msvc/LegacyFunction.h"
 #include "ServiceClock.h"
 #include "NativeDeploy.h"
+#include "DeployRoute.h"
 #include "InteractionTarget.h"
 #include "ViewTarget.h"
 #include "PowerArmorPersistence/Store.h"
@@ -66,6 +67,10 @@ struct Active {
     ArrivalWatch arrival{};
     ModelRetry modelRetry{};
     bool confirmingHidden{false};
+    bool checkSpace{true};
+    DeployPlan plan{};
+    std::shared_ptr<PumpTicket> previousMove;
+    bool nativeUnconfirmed{false};
     bool nativeRequested{false}, probePassed{false}, nativeStarted{false};
 };
 std::array<Ref, kSlotCount> anchors;
@@ -185,7 +190,7 @@ std::uint32_t Epoch() { return static_cast<std::uint32_t>(g_epoch.load()); }
 bool LegacyControllerLoaded(){
     // Plugins are fixed after startup. Do not log an absent optional plugin on
     // every UI snapshot and bury the actual capture/transaction diagnostics.
-    static const bool present=F4SE::GetPluginInfo("PowerArmorMgr")!=nullptr;
+    static const bool present=LegacyPluginPresent();
     return present;
 }
 bool IsFrame(RE::TESObjectREFR* ref) {
@@ -315,8 +320,8 @@ bool InWarehouse(RE::TESObjectREFR* frame) {
     auto* marker=WarehouseMarker();
     return frame && marker && marker->GetParentCell() && frame->GetParentCell()==marker->GetParentCell();
 }
-bool WarehouseLanding(Pose& pose,bool reposition=false) {
-    auto result=FindWarehouseLanding(reposition);
+bool WarehouseLanding(Pose& pose,bool reposition,bool checkSpace) {
+    auto result=FindWarehouseLanding(reposition,checkSpace);
     if(result.size()!=7 || result[0]!=1.0f) return false;
     auto* player=RE::PlayerCharacter::GetSingleton();
     if (!player || !player->GetParentCell()) return false;
@@ -349,14 +354,14 @@ bool Occupied(RE::TESObjectREFR* frame) {
     // Unknown/unloaded occupancy blocks movement but is not positive driver evidence.
     return !frame || !frame->GetParentCell() || OccupiedKnown(frame);
 }
-Error Validate(RE::TESObjectREFR* frame, bool near, bool storedDeploy=false) {
+Error Validate(RE::TESObjectREFR* frame, bool near, bool storedDeploy=false, bool boundRecall=false) {
     if (!frame) return Error::ReferenceMissing;
     if (!IsFrame(frame)) return Error::NotPowerArmor;
     auto* player = RE::PlayerCharacter::GetSingleton();
     if (!player || !player->GetParentCell()) return Error::PersistenceNotReady;
     // Combat alone does not block warehouse operations; frame safety checks remain below.
     if (storedDeploy && !frame->IsDisabled() && !InWarehouse(frame)) return Error::InvalidState;
-    if (storedDeploy ? OccupiedKnown(frame) : Occupied(frame)) return Error::Occupied;
+    if ((storedDeploy || boundRecall) ? OccupiedKnown(frame) : Occupied(frame)) return Error::Occupied;
     if ((frame->GetHasOwner() || frame->GetOwner()) && !frame->IsAnOwner(player,true,true)) return Error::OwnershipDenied;
     if (near) {
         if (frame->IsDisabled()) return Error::InvalidState;
@@ -367,7 +372,7 @@ Error Validate(RE::TESObjectREFR* frame, bool near, bool storedDeploy=false) {
     }
     return Error::None;
 }
-bool Placement(Pose& pose) { return WarehouseLanding(pose,true); }
+bool Placement(Pose& pose) { return WarehouseLanding(pose,true,active.checkSpace); }
 bool AtPose(RE::TESObjectREFR* ref, const Pose& pose, bool require3D=false) {
     if (!ref || !pose.resolved) return false;
     const auto actual = Position(ref);
@@ -566,7 +571,7 @@ void Finish(bool rollback = false) {
     active = {}; job = {}; UI::QueueRefresh();
     if(!slot.frameID)evidence[static_cast<std::size_t>(&slot-repo.slots.data())].reset();
 }
-void ProtectActive(Error error) {
+void ProtectActive(Error error,const char* reason=nullptr) {
     CloseDeployGate();
     StopTransferPulse();
     auto& slot = LockedRepository().slots[active.slot-1];
@@ -578,12 +583,13 @@ void ProtectActive(Error error) {
     Abnormal(slot,error); EnsureDiagnosticBackup();
     if (!active.worldMayHaveChanged && !job.moveAuthorized && slot.journal.action==Action::Deploy && anchors[active.slot-1] &&
         anchors[active.slot-1]->GetFormID()==slot.frameID) slot.journal={};
-    Result(error); active = {}; job = {};
+    Result(error,"",reason); active = {}; job = {};
 }
 bool CancelUnchanged(Error error, bool aliasExists, std::uint32_t aliasID) {
     auto& slot=LockedRepository().slots[active.slot-1];
     if(!CanCancelUnchanged(slot,active.worldMayHaveChanged,
-        AtPose(active.frame.get(),slot.journal.original),aliasExists,aliasID))return false;
+        (slot.journal.action==Action::Recall && !slot.journal.original.cellID && active.frame &&
+         active.frame->GetFormID()==slot.frameID) || AtPose(active.frame.get(),slot.journal.original),aliasExists,aliasID))return false;
     REX::INFO("APMU safe cancellation slot={} frame={:08X} error={} phase={}; world unchanged and original alias verified",
         active.slot,slot.frameID,static_cast<unsigned>(error),static_cast<unsigned>(slot.journal.phase));
     CompleteRollback(slot); slot.error=error;
@@ -619,7 +625,28 @@ void Rollback(Error error) {
     job = {}; UI::QueueRefresh();
 }
 bool Controller(RE::TESQuest* quest) { return quest && questID && quest->GetFormID() == questID; }
+struct BootState {
+    std::shared_ptr<PumpTicket> worker;
+    unsigned attempts=0;
+    Clock::time_point next{};
+};
+BootState boot;
+void ServiceBoot(Clock::time_point now) {
+    if (!UsesNativeAliasDispatch() || questID || boot.attempts>=3 || now<boot.next ||
+        (boot.worker && boot.worker->load()==PumpStatus::Pending)) return;
+    auto* vm=RE::BSScript::Internal::VirtualMachine::GetSingleton();
+    if (!vm) return;
+    boot.next=now+std::chrono::seconds(3);
+    ++boot.attempts;
+    boot.worker=std::make_shared<PumpTicket>(PumpStatus::Pending);
+    RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback{new PumpCallback(boot.worker)};
+    const bool queued=static_cast<RE::BSScript::IVirtualMachine*>(vm)->DispatchStaticCall(
+        "AozoraPowerArmorManager","EnsureController",callback);
+    if (!queued) boot.worker->store(PumpStatus::Canceled);
+    REX::INFO("APMU controller bootstrap epoch={} attempt={} queued={}",Epoch(),boot.attempts,queued);
+}
 void ResetRuntime() {
+    boot={};
     pendingPrimaryFrame = 0;
     runtimeEpoch = g_epoch; selected = 1; ready = false; scanNeeded = true; anchors.fill({}); evidence.fill({}); scanned.fill(false);
     job = {}; active = {}; captured.reset(); view = {}; preview = {}; focusedFrame.reset(); heartbeat = {}; questID = 0;
@@ -690,6 +717,7 @@ void Tick() {
         }
     }
     if(suspended)return;
+    ServiceBoot(now);
     PumpController(now);
     auto& repo = LockedRepository();
     const bool deploying=active.slot && active.deployStarted!=Clock::time_point{} &&
@@ -710,6 +738,11 @@ void Tick() {
     }
     // The final primary-bay read cannot mutate an alias. Expiry protects the
     // journal without moving the frame again or releasing an in-flight worker.
+    if (deploying && active.plan.switched && job.kind && !job.moveAuthorized &&
+        now>=job.deadline+std::chrono::seconds(25)) {
+        TraceDeploy("fallback-preflight-timeout");
+        ProtectActive(Error::VerificationTimeout); UI::QueueRefresh(); return;
+    }
     if (deploying && active.nativeStarted && job.kind==2 &&
         now>=job.deadline+std::chrono::seconds(25)) {
         TraceDeploy("native-final-check-timeout");
@@ -765,7 +798,7 @@ void Tick() {
             const bool disabledUnbind=journal.action==Action::UnbindPrimary && active.frame->IsDisabled();
             if (!disabledUnbind && journal.before == SlotState::PrimaryDeployed && !active.worldMayHaveChanged &&
                 anchors[active.slot-1] && anchors[active.slot-1]->GetFormID() == slot.frameID &&
-                (active.frame->IsDisabled() || Occupied(active.frame.get()))) {
+                (active.frame->IsDisabled() || (journal.action==Action::Recall ? OccupiedKnown(active.frame.get()) : Occupied(active.frame.get())))) {
                 CloseDeployGate();
                 StopTransferPulse();
                 CompleteRollback(slot);
@@ -774,13 +807,15 @@ void Tick() {
                 UI::QueueRefresh();
                 return;
             }
-            const auto error = disabledUnbind ? Error::None : Validate(active.frame.get(),false,journal.action==Action::Deploy);
+            const auto error = disabledUnbind ? Error::None : Validate(active.frame.get(),false,journal.action==Action::Deploy,journal.action==Action::Recall);
             if (error != Error::None) { Rollback(error); return; }
             if (journal.action == Action::Store || journal.action == Action::Recall) {
                 if (!active.deploymentPrepared) {
                     active.deploymentPrepared=true;
-                    PlayTransferPulse(false,now);
-                    PlayInstituteBurst(now,false);
+                    if (journal.action!=Action::Recall || (active.frame->GetParentCell() && active.frame->Get3D())) {
+                        PlayTransferPulse(false,now);
+                        PlayInstituteBurst(now,false);
+                    }
                 }
                 if (active.gateReady) {
                     const int status=active.riftResult?active.riftResult->load():-1;
@@ -795,9 +830,9 @@ void Tick() {
                 }
                 StopTransferPulse();
                 REX::INFO("APMU transfer hide slot={} frame={:08X} afterPulse={}",active.slot,active.frame->GetFormID(),active.effectUntil!=Clock::time_point{});
-                active.worldMayHaveChanged=true;
                 auto* marker=WarehouseMarker();
                 if (!marker || !marker->GetParentCell()) { Rollback(Error::MoveFailed); return; }
+                active.worldMayHaveChanged=true;
                 active.destination=Position(marker);
                 const auto index=active.slot-1;
                 active.destination.position[0]+=static_cast<float>(index%10)*256.0f;
@@ -811,7 +846,18 @@ void Tick() {
                 TraceDeploy("placement-recheck-start");
                 Pose checked;
                 const bool warehouse=InWarehouse(active.frame.get());
-                if (!(warehouse?WarehouseLanding(checked):Placement(checked))) { Rollback(Error::MoveFailed); return; }
+                if ((active.plan.route!=DeployRoute::Local)!=warehouse ||
+                    (active.plan.switched && (!active.probePassed ||
+                        !AtBayOrigin(journal.original,Position(active.frame.get())) ||
+                        anchors[active.slot-1].get()!=active.frame.get() || active.frame->GetFormID()!=slot.frameID ||
+                        journal.request!=active.request || journal.epoch!=Epoch()))) {
+                    ProtectActive(Error::RecoveryRequired); return;
+                }
+                if (!(warehouse?WarehouseLanding(checked,false,active.checkSpace):Placement(checked))) { Rollback(Error::MoveFailed); return; }
+                if (checked.worldID!=active.destination.worldID || checked.cellID!=active.destination.cellID) {
+                    TraceDeploy("destination-changed");
+                    Rollback(Error::MoveFailed); return;
+                }
                 TraceDeploy("placement-recheck-end");
                 active.destination=checked;
                 if (active.nativeRequested) {
@@ -835,7 +881,10 @@ void Tick() {
                     TraceDeploy("native-move-start");
                     if (!RunNativeDeploy(ops)) {
                         TraceDeploy("native-move-unconfirmed");
-                        ProtectActive(Error::MoveFailed);
+                        const auto observed=Position(active.frame.get());
+                        REX::WARN("APMU native transfer unresolved cell={:08X} world={:08X} expectedWorld={:08X} disabled={}",
+                            observed.cellID,observed.worldID,checked.worldID,observed.disabled);
+                        active.nativeUnconfirmed=true;
                     } else {
                         TraceDeploy("native-move-returned");
                         TraceDeploy("native-await-engine-3d");
@@ -865,7 +914,7 @@ void Tick() {
             const auto actual=Position(active.frame.get());
             const auto& goal=active.destination;
             const bool arrived=TransferArrived(active.frame.get(),goal,journal.action);
-            if (deploying && active.nativeStarted && !active.effectAttempted && !arrived) {
+            if (deploying && active.nativeStarted && !active.nativeUnconfirmed && !active.effectAttempted && !arrived) {
                 auto& retry=active.modelRetry;
                 auto* frame=active.frame.get();
                 const auto check=[&](bool disabled) {
@@ -974,11 +1023,31 @@ void Tick() {
                     active.poseLogged=true;
                     TraceDeploy("pose-ready-awaiting-3d");
                 }
-                const auto decision=active.arrival.Observe(now,active.moveAliasVerified &&
-                    AtPose(active.frame.get(),journal.original));
+                const bool completed=active.nativeStarted || (active.moveAliasVerified &&
+                    (!active.previousMove || active.previousMove->load()==PumpStatus::Complete));
+                const bool atSource=completed && !active.effectAttempted &&
+                    AtBayOrigin(journal.original,actual) && InWarehouse(active.frame.get());
+                const auto decision=active.arrival.Observe(now,atSource);
                 if (decision==ArrivalDecision::Original) {
-                    TraceDeploy("original-pose-confirmed");
-                    Rollback(Error::MoveFailed);
+                    const bool current=MatchesHiddenTransaction(slot,active.request,Epoch(),active.frame->GetFormID(),
+                        anchors[active.slot-1].get()==active.frame.get()) &&
+                        Validate(active.frame.get(),false,true)==Error::None;
+                    const bool nearPlayer=PlayerNearDeploymentDestination(goal) && Position(player).worldID==goal.worldID;
+                    if (!current) { ProtectActive(Error::RecoveryRequired); return; }
+                    if (!active.plan.TryOther(nativeWarehouseDeploy,completed,atSource,current,nearPlayer)) {
+                        TraceDeploy("original-pose-confirmed");
+                        Rollback(Error::MoveFailed);
+                        return;
+                    }
+                    REX::INFO("APMU deploy fallback request={} next={} cell={:08X} world={:08X}",
+                        active.request,RouteLabel(active.plan.route),actual.cellID,goal.worldID);
+                    active.nativeRequested=active.plan.route==DeployRoute::Native;
+                    active.nativeStarted=active.probePassed=active.moveAliasVerified=active.nativeUnconfirmed=false;
+                    active.previousMove.reset();
+                    active.arrival={}; active.modelRetry={}; active.poseLogged=false;
+                    journal.phase=Phase::Binding;
+                    Alias(kDeployProbe,active.slot,active.frame);
+                    UI::QueueRefresh();
                     return;
                 }
                 if (decision==ArrivalDecision::Protect) {
@@ -986,7 +1055,8 @@ void Tick() {
                     REX::WARN("APMU arrival unresolved slot={} cell={:08X} goal={:08X} disabled={} model={} pose={}",
                         active.slot,actual.cellID,goal.cellID,actual.disabled,active.frame->Get3D()!=nullptr,
                         AtPose(active.frame.get(),goal));
-                    ProtectActive(Error::VerificationTimeout);
+                    ProtectActive(Error::VerificationTimeout,AtPose(active.frame.get(),goal) && !active.frame->Get3D() ?
+                        "Armor reached the destination but its model did not load. Check the bay." : nullptr);
                     UI::QueueRefresh();
                     return;
                 }
@@ -1044,6 +1114,15 @@ void Tick() {
     }
 }
 }
+void StartController() {
+    const auto epoch=g_epoch.load();
+    if (auto* tasks=F4SE::GetTaskInterface()) tasks->AddTask([epoch] {
+        std::lock_guard lock(g_stateMutex);
+        if (epoch!=g_epoch || !g_gameReady) return;
+        if (runtimeEpoch!=epoch) ResetRuntime();
+        ServiceBoot(serviceClock.Now());
+    });
+}
 View ReadView() {
     std::lock_guard lock(g_stateMutex); auto output = view; output.data = LockedRepository();
     output.ready = ready; output.busy = active.slot != 0 || job.kind != 0;
@@ -1091,7 +1170,7 @@ void Initialize(bool usePermanentTasks,bool experimentalOGDispatch) {
     nativeWarehouseDeploy=UI::NativeDeploymentEnabled();
     directPrimaryReads=experimentalOGDispatch && nativeWarehouseDeploy && UI::DirectPrimaryReadsEnabled();
     REX::INFO("APMU primary deployment alias reads={}",directPrimaryReads?"direct":"standard");
-    REX::INFO("APMU warehouse deployment mode={}",nativeWarehouseDeploy?"native-experimental":"papyrus");
+    REX::INFO("APMU warehouse deployment mode={}",nativeWarehouseDeploy?"auto":"papyrus-only");
     nativeDispatch=usePermanentTasks;
     nativeAliasDispatch=usePermanentTasks || experimentalOGDispatch;
     auto* tasks=F4SE::GetTaskInterface();
@@ -1286,6 +1365,12 @@ void CaptureForMenu(std::function<void()> continuation) {
             const bool valid=IsFrame(target.get());
             auto* base=target?target->GetObjectReference():nullptr;
             if(target && !valid)reason="Engine interaction target is not a power armor frame";
+            if (!valid) {
+                auto* currentPlayer=RE::PlayerCharacter::GetSingleton();
+                const auto here=Position(currentPlayer);
+                REX::INFO("APMU capture miss epoch={} ready={} cell={:08X} world={:08X} model={} baseFlags={:08X} reason={}",
+                    epoch,ready,here.cellID,here.worldID,target && target->Get3D(),base?base->formFlags:0u,reason);
+            }
             captured=valid?target:Ref{};view.targetReason=reason;
             view.targetID=captured?captured->GetFormID():0;
             const auto* name=captured?captured->GetDisplayFullName():nullptr;
@@ -1398,7 +1483,12 @@ void Request(Action action, std::uint32_t number, std::uint32_t revision, std::u
                 Result(Error::NoTarget,"","Selected armor is no longer visible or in range.");return;
             }
         }
-        const auto error = Validate(frame.get(),target,action==Action::Deploy);
+        const bool boundRecall=action==Action::Recall && number==1 && anchors[0] &&
+            anchors[0].get()==frame.get() && frame->GetFormID()==slot.frameID;
+        const auto error = Validate(frame.get(),target,action==Action::Deploy,boundRecall);
+        if (action==Action::Recall)
+            REX::INFO("APMU recall frame={:08X} bound={} parent={} loaded={} validation={}",
+                slot.frameID,boundRecall,frame->GetParentCell()!=nullptr,frame->Get3D()!=nullptr,static_cast<unsigned>(error));
         if(target)REX::INFO("APMU capture revalidation session={} slot={} frame={:08X} action={} result={}",
             session,number,frame->GetFormID(),static_cast<unsigned>(action),static_cast<unsigned>(error));
         if (error != Error::None) { Result(error); return; }
@@ -1411,9 +1501,19 @@ void Request(Action action, std::uint32_t number, std::uint32_t revision, std::u
         }
         const auto deployStarted=action==Action::Deploy?Clock::now():Clock::time_point{};
         Pose destination;
-        if(action==Action::Deploy && !(InWarehouse(frame.get())?WarehouseLanding(destination):Placement(destination))){Result(Error::MoveFailed);return;}
+        const bool checkSpace=action!=Action::Deploy || UI::DeploymentSpaceCheck();
+        if (action==Action::Deploy && !checkSpace)
+            REX::INFO("APMU deployment space check OFF slot={} frame={:08X}",number,frame->GetFormID());
+        if(action==Action::Deploy && !WarehouseLanding(destination,!InWarehouse(frame.get()),checkSpace)){
+            REX::WARN("APMU deployment rejected before movement slot={} checkSpace={}",number,checkSpace);
+            Result(Error::MoveFailed,"",checkSpace?"No safe landing found. Try a clear, level area.":
+                "Deployment position is invalid. Wait for the area to finish loading.");
+            return;
+        }
         const auto token = Token();
         auto original=Position(frame.get());
+        // Detached references have no trustworthy rollback coordinates.
+        if (boundRecall && !original.cellID) original.resolved=false;
         if (action==Action::Deploy && !original.cellID && frame->IsDisabled() &&
             anchors[number-1] && anchors[number-1]->GetFormID()==frame->GetFormID()) {
             REX::WARN("APMU stored frame has no parent cell; using checked destination as disabled recovery pose slot={}",number);
@@ -1424,6 +1524,7 @@ void Request(Action action, std::uint32_t number, std::uint32_t revision, std::u
             Result(begun); return;
         }
         active = {number,token,frame,destination,serviceClock.Now()+std::chrono::seconds(5),Error::None};
+        active.checkSpace=checkSpace;
         active.deployStarted=deployStarted;
         active.deployNoticeAt=serviceClock.Now()+std::chrono::seconds(5);
         if (action==Action::Deploy) {
@@ -1431,7 +1532,19 @@ void Request(Action action, std::uint32_t number, std::uint32_t revision, std::u
             UI::ShowDeployPulse();
         }
         TraceDeploy("initial-placement-checked");
-        active.nativeRequested=action==Action::Deploy && nativeWarehouseDeploy && InWarehouse(frame.get());
+        if (action==Action::Deploy) {
+            auto* currentPlayer=RE::PlayerCharacter::GetSingleton();
+            auto* currentCell=currentPlayer?currentPlayer->GetParentCell():nullptr;
+            active.plan.route=FirstRoute(InWarehouse(frame.get()),nativeWarehouseDeploy,
+                currentCell && currentCell->IsExterior(),destination.worldID,
+                [](std::uint32_t local,std::string_view file) {
+                    auto* data=RE::TESDataHandler::GetSingleton();
+                    return data?data->LookupFormID(local,file):0u;
+                });
+            active.nativeRequested=active.plan.route==DeployRoute::Native;
+            REX::INFO("APMU deploy route request={} world={:08X} cell={:08X} first={} automatic={} checkSpace={}",
+                token,destination.worldID,destination.cellID,RouteLabel(active.plan.route),nativeWarehouseDeploy,checkSpace);
+        }
         Alias(active.nativeRequested?kDeployProbe:(target ? 1 : 2),number,frame); UI::QueueRefresh();
         if(action==Action::Deploy || (!session && action==Action::Recall)) {
             const auto message=UI::LocalizeHUDMessage(action==Action::Deploy?"Deploying power armor...":"Recalling power armor...");
@@ -1502,6 +1615,9 @@ bool AliasCurrent(int token,int epoch,bool beginMove) {
     if (job.kind!=6 || !job.claimed || job.moveAuthorized) return false;
     if (active.slot && LockedRepository().slots[active.slot-1].journal.action==Action::Deploy &&
         !PlayerNearDeploymentDestination(active.destination)) return false;
+    if (active.plan.switched && (!active.slot || !active.frame || !active.probePassed ||
+        anchors[active.slot-1].get()!=active.frame.get() ||
+        !AtBayOrigin(LockedRepository().slots[active.slot-1].journal.original,Position(active.frame.get())))) return false;
     job.moveAuthorized=true;
     TraceDeploy("move-authorized");
     job.deadline=serviceClock.Now()+std::chrono::seconds(5);
@@ -1647,11 +1763,16 @@ void AliasReply(RE::TESQuest* quest,int token,int epoch,int number,RE::TESObject
             active.probePassed=true;
         }
         if(job.kind==6) {
+            if (slot.journal.action==Action::Deploy) active.previousMove=job.moveWorker;
             job={};
             if(!match) ProtectActive(Error::AliasMismatch);
             else if(moveResult!=0) {
                 REX::WARN("APMU warehouse move skipped slot={} result={}",number,moveResult);
                 active.worldMayHaveChanged=false;
+                if (slot.journal.action==Action::Recall && !slot.journal.original.cellID) {
+                    // Matching alias and explicit VM refusal guarantee MoveTo never ran.
+                    slot.journal.phase=Phase::Mutating;
+                }
                 Rollback(moveResult==static_cast<int>(Error::Occupied)?Error::Occupied:Error::MoveFailed);
             } else {
                 active.moveAliasVerified=true;

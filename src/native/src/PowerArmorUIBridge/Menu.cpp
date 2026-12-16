@@ -34,6 +34,9 @@
 #include <cstddef>
 #include <filesystem>
 #include <string_view>
+#include "Locale.h"
+#include <atomic>
+#include <memory>
 
 namespace Aozora::PA::UI {
 namespace {
@@ -61,23 +64,40 @@ std::filesystem::path GameRoot() {
     const auto length=GetModuleFileNameW(nullptr,path.data(),static_cast<DWORD>(path.size()));
     return length?std::filesystem::path(path.data()).parent_path():std::filesystem::path{};
 }
-std::string ReadDisplayTranslations() {
-        // Both MO2 editions provide this file; the CHS overlay replaces it.
-        std::ifstream file(GameRoot()/"Data/Interface/Translations/AozoraPowerArmorManager_en.txt",
-            std::ios::binary | std::ios::ate);
-        if (!file) return {};
-        const auto size=file.tellg();
-        if (size<2 || size>65536) return {};
-        std::wstring table(static_cast<std::size_t>(size)/2,L'\0');
+// Load on the UI task, share an immutable snapshot with HUD notifications.
+std::atomic<std::shared_ptr<const Locale::Table>> displayTable{};
+void EnsureTranslations() {
+    static bool registeredTable=false;
+    if (registeredTable) return;
+    auto* manager=RE::BSScaleformManager::GetSingleton();
+    if (!manager || !manager->loader) return;
+    auto* translator=manager->GetTranslator();
+    if (!translator) return;
+    const auto* setting=RE::GetINISetting("sLanguage:General");
+    const auto language=Locale::Code(setting?setting->GetString():std::string_view{"en"});
+    auto table=std::make_shared<Locale::Table>();
+    std::string nativeFile;
+    for (const auto& code:Locale::Candidates(language)) {
+        const auto fileName="AozoraPowerArmorManager_"+code+".txt";
+        std::ifstream file(GameRoot()/"Data"/"Interface"/"Translations"/fileName,std::ios::binary|std::ios::ate);
+        if (!file) continue;
+        const std::streamoff size=file.tellg();
+        if (size<1 || size>static_cast<std::streamoff>(Locale::Limit)) {
+            REX::WARN("APMU translation invalid size file={}",fileName);
+            continue;
+        }
+        std::string bytes(static_cast<size_t>(size),'\0');
         file.seekg(0);
-        if (static_cast<std::streamoff>(size)%2 || !file.read(reinterpret_cast<char*>(table.data()),size) || table.front()!=0xfeff) return {};
-        const auto length=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,table.data()+1,
-            static_cast<int>(table.size()-1),nullptr,0,nullptr,nullptr);
-        if (length<=0) return {};
-        std::string utf8(length,'\0');
-        if (!WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,table.data()+1,
-            static_cast<int>(table.size()-1),utf8.data(),length,nullptr,nullptr)) return {};
-    return utf8;
+        if (!file.read(bytes.data(),size)) continue;
+        const auto count=Locale::Merge(*table,Locale::Decode(bytes));
+        REX::INFO("APMU translations file={} entries={} utf16={}",fileName,count,Locale::Wide(bytes));
+        if (count && Locale::Wide(bytes)) nativeFile="Interface\\Translations\\"+fileName;
+    }
+    if (!nativeFile.empty()) translator->AddTranslationsFile(nativeFile.c_str());
+    translator->Release();
+    registeredTable=!table->empty();
+    REX::INFO("APMU localization language={} merged={} scaleform={}",language,table->size(),nativeFile);
+    if (registeredTable) displayTable.store(table);
 }
 ThemeColor ReadThemeColor() {
     const auto settings=(GameRoot()/"Data"/"MCM"/"Settings"/"AozoraPowerArmorManager.ini").wstring();
@@ -292,12 +312,7 @@ public:
         auto* manager = RE::BSScaleformManager::GetSingleton();
         bool loaded=false;
         if(manager){
-            static bool translationsLoaded=false;
-            if (!translationsLoaded && manager->loader) if (auto* translator=manager->GetTranslator()) {
-                translator->AddTranslationsMod("AozoraPowerArmorManager");
-                translator->Release();
-                translationsLoaded=true;
-            }
+            EnsureTranslations();
             // Match Favorites/Item Extractor: use the game's normal menu loader
             // (and its runtime integrations) before the simplified SDK fallback.
             loaded=manager->LoadMovie(*this,uiMovie,kName,"root1.BGSCodeObj",
@@ -706,7 +721,9 @@ public:
 
     void PushDisplayTranslations() {
         if (!uiMovie || !uiMovie->asMovieRoot) return;
-        const auto utf8=ReadDisplayTranslations();
+        const auto table=displayTable.load();
+        if (!table) return;
+        const auto utf8=Locale::Flatten(*table);
         if(utf8.empty())return;
         Scaleform::GFx::Value text;
         uiMovie->asMovieRoot->CreateString(&text,utf8.c_str());
@@ -921,6 +938,20 @@ private:
 };
 RE::IMenu* CreatePulse(const RE::UIMessage&) { return new DeployPulseMenu(); }
 RE::IMenu* Create(const RE::UIMessage&) { return new PowerArmorMenu(); }
+}
+bool DeploymentSpaceCheck() {
+    const auto ini=(GameRoot()/"Data/MCM/Settings/AozoraPowerArmorManager.ini").wstring();
+    // Only an explicit opt-out may bypass the collision probes.
+    wchar_t value[32]{};
+    GetPrivateProfileStringW(L"General",L"bDeploymentSpaceCheck",L"1",value,32,ini.c_str());
+    return std::wstring_view(value)!=L"0" && _wcsicmp(value,L"false")!=0;
+}
+void QueueTranslations() {
+    if (auto* tasks=F4SE::GetTaskInterface()) tasks->AddUITask([] {
+        EnsureTranslations();
+        REX::INFO("APMU settings deploymentSpaceCheck={} nativeDeploy={} directReads={}",
+            DeploymentSpaceCheck(),NativeDeploymentEnabled(),DirectPrimaryReadsEnabled());
+    });
 }
 void RegisterMenu() {
     RegisterWarehousePlayerInput();
@@ -1137,7 +1168,10 @@ std::string LocalizeHUDMessage(const std::string& message) {
         {"Alias bind/release was not verified. Records retained.","$APMU_ALIAS_BIND_RELEASE_WAS_NOT_VERIFIED_RECORDS_RETAINED"},
         {"Recorded reference not found. Bay protected.","$APMU_RECORDED_REFERENCE_NOT_FOUND_BAY_PROTECTED"},
         {"FormID mapping failed. Old-ID lookup and overwrite blocked.","$APMU_FORMID_MAPPING_FAILED_OLD_ID_LOOKUP_AND_OVERWRITE_BLOCKED"},
-        {"No safe deployment position, or reference movement failed.","$APMU_NO_SAFE_DEPLOYMENT_POSITION_OR_REFERENCE_MOVEMENT_FAILED"},
+        {"No safe landing found. Try a clear, level area.","$APMU_LANDING_UNAVAILABLE"},
+        {"Deployment position is invalid. Wait for the area to finish loading.","$APMU_LANDING_INVALID"},
+        {"Armor reached the destination but its model did not load. Check the bay.","$APMU_MODEL_MISSING"},
+        {"Power armor movement failed.","$APMU_NO_SAFE_DEPLOYMENT_POSITION_OR_REFERENCE_MOVEMENT_FAILED"},
         {"Armor enable state was not verified.","$APMU_ARMOR_ENABLE_STATE_WAS_NOT_VERIFIED"},
         {"Verification timed out. Original-state recovery is required.","$APMU_VERIFICATION_TIMED_OUT_ORIGINAL_STATE_RECOVERY_IS_REQUIRED"},
         {"Rollback failed. Reference and journal protected. Recovery may be retried.","$APMU_ROLLBACK_FAILED_REFERENCE_AND_JOURNAL_PROTECTED_RECOVERY_MAY_BE_RETRIED"},
@@ -1172,12 +1206,12 @@ std::string LocalizeHUDMessage(const std::string& message) {
     };
     for(const auto& [english,key]:keys) {
         if(message!=english)continue;
-        const auto table=ReadDisplayTranslations();
-        const auto prefix=std::string(key)+"\t";
-        auto start=table.find(prefix);
-        if(start==std::string::npos) break;
-        start+=prefix.size();
-        return table.substr(start,table.find_first_of("\r\n",start)-start);
+        const auto table=displayTable.load();
+        if (table) {
+            const auto it=table->find(key);
+            if (it!=table->end()) return it->second;
+        }
+        break;
     }
     return message;
 }

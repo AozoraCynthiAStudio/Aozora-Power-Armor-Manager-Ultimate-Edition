@@ -18,9 +18,9 @@
 
 《辐射 4》的动力甲管理模组。把常穿的那套绑定到 **01 号主仓位**，出发时按一下热键部署，离开机甲后再按一次召回。其余 **49 个普通仓位** 可以分别命名，按型号、涂装或用途整理收藏。
 
-**English** · Store up to 50 power armor frames and deploy or recall your primary suit with one hotkey. [English guide](docs/README_EN.md) · **[Download the English main file](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.0/AozoraPowerArmorManagerUE_1.0.0_EN_MO2.zip)**
+**English** · Store up to 50 power armor frames and deploy or recall your primary suit with one hotkey. [English guide](docs/README_EN.md) · **[Download the English main file](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.1/AozoraPowerArmorManagerUE_1.0.1_EN_MO2.zip)**
 
-**v1.0.0** 是首个使用《辐射 4》原生 Scaleform（SWF / AS3）界面构建的正式版。中文玩家请先安装[英文主包](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.0/AozoraPowerArmorManagerUE_1.0.0_EN_MO2.zip)，再用[简体中文补丁](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.0/AozoraPowerArmorManagerUE_1.0.0_CHS_Patch_MO2.zip)覆盖。
+**v1.0.1**  改进了跨地图召回和狭窄室内的部署，并在 MCM 新增默认开启的部署空间检测开关。[查看更新内容](CHANGELOG.md)。中文玩家请先安装[英文主包](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.1/AozoraPowerArmorManagerUE_1.0.1_EN_MO2.zip)，再用[简体中文补丁](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.1/AozoraPowerArmorManagerUE_1.0.1_CHS_Patch_MO2.zip)覆盖。
 
 ## 界面预览
 
@@ -75,8 +75,8 @@
 ## 安装
 
 1. 安装与游戏版本匹配的 [F4SE](https://f4se.silverlock.org/)、[Address Library for F4SE Plugins](https://www.nexusmods.com/fallout4/mods/47327) 和 [VC++ x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)。
-2. 在 MO2 安装 **[英文主包](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.0/AozoraPowerArmorManagerUE_1.0.0_EN_MO2.zip)**，启用 `AozoraPowerArmorManager.esp`。
-3. 如需中文，将 **[简体中文补丁](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.0/AozoraPowerArmorManagerUE_1.0.0_CHS_Patch_MO2.zip)** 放在 MO2 左侧主包下方，覆盖同名文件。右侧仍只启用一个 ESP，游戏字体需支持简体中文。
+2. 在 MO2 安装 **[英文主包](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.1/AozoraPowerArmorManagerUE_1.0.1_EN_MO2.zip)**，启用 `AozoraPowerArmorManager.esp`。
+3. 如需中文，将 **[简体中文补丁](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.1/AozoraPowerArmorManagerUE_1.0.1_CHS_Patch_MO2.zip)** 放在 MO2 左侧主包下方，覆盖同名文件。右侧仍只启用一个 ESP，游戏字体需支持简体中文。
 4. 通过 F4SE 启动游戏，对准无人使用的机架，在哔哔小子消耗品栏使用「青空动力甲 · 仓库」。
 
 [MCM](https://www.nexusmods.com/fallout4/mods/21497) 可选。安装后可分别设置仓库热键和主甲热键，并调整界面与语音。

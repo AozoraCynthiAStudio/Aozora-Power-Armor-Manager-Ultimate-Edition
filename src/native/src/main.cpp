@@ -26,7 +26,7 @@ constexpr std::initializer_list<REL::Version> kSupportedRuntimes{
 
 extern "C" __declspec(dllexport) F4SE::PluginVersionData F4SEPlugin_Version = []() noexcept {
     F4SE::PluginVersionData value{};
-    value.PluginVersion({1, 0, 0, 0}); value.PluginName("AozoraPowerArmorManager");
+    value.PluginVersion({1, 0, 1, 0}); value.PluginName("AozoraPowerArmorManager");
     value.AuthorName("Aozora"); value.UsesAddressLibrary(true); value.UsesAddressLibraryNG(true);
     value.UsesSigScanning(false); value.IsLayoutDependent(true); value.IsLayoutDependentNG(true);
     value.HasNoStructUse(false);
@@ -58,7 +58,7 @@ std::uint32_t prototypeLandingTicket=0;
 std::uint64_t prototypeLandingEpoch=0;
 std::vector<float> prototypeLandingResult;
 
-std::vector<float> FindPrototypeLanding(bool reposition=false) {
+std::vector<float> FindPrototypeLanding(bool reposition=false,bool checkSpace=true) {
     auto* player=RE::PlayerCharacter::GetSingleton();
     auto* cell=player?player->GetParentCell():nullptr;
     if (!cell) return {0.0f};
@@ -72,10 +72,16 @@ std::vector<float> FindPrototypeLanding(bool reposition=false) {
         fraction=pick.GetHitFraction();
         return true;
     };
-    auto result=Aozora::PA::Core::SearchLanding(p,yaw,reposition,cast);
+    Aozora::PA::Core::LandingStats stats;
+    const auto world=cell->IsExterior() && cell->worldSpace?cell->worldSpace->GetFormID():0u;
+    auto result=Aozora::PA::Core::SearchLanding(p,yaw,reposition,cast,checkSpace,&stats,!cell->IsExterior());
+    if (stats.bodyOnly)
+        REX::INFO("APMU indoor relaxed landing cell={:08X} path={} floor={} support={} height={} edge={} wall={}",
+            cell->GetFormID(),stats.path,stats.ground,stats.support,stats.headroom,stats.edge,stats.span);
     if (result.size()==7) {
-        REX::INFO("APMU landing checked reposition={} yawRad={} target=({},{},{})",reposition,yaw,result[1],result[2],result[3]);
-    } else REX::WARN("APMU landing blocked reposition={} cell={:08X}",reposition,cell->GetFormID());
+        REX::INFO("APMU landing checked checkSpace={} world={:08X} cell={:08X} reposition={} yawRad={} target=({},{},{})",checkSpace,world,cell->GetFormID(),reposition,yaw,result[1],result[2],result[3]);
+    } else REX::WARN("APMU landing blocked reposition={} cell={:08X} world={:08X} player=({},{},{}) path={} ground={} support={} headroom={} edge={} span={}",
+        reposition,cell->GetFormID(),world,p.x,p.y,p.z,stats.path,stats.ground,stats.support,stats.headroom,stats.edge,stats.span);
     return result;
 }
 
@@ -134,16 +140,8 @@ void FinishAliasScan(std::monostate,RE::TESQuest* quest,int token,int epoch) {
 }
 bool UsesPapyrusTimer(std::monostate) { return !Aozora::PA::Core::UsesNativeAliasDispatch(); }
 void BootstrapController() {
-    if (!Aozora::PA::Core::UsesNativeAliasDispatch()) return;
-    const auto epoch = Aozora::PA::g_epoch.load();
-    if (auto* tasks = F4SE::GetTaskInterface()) tasks->AddTask([epoch] {
-        if (epoch != Aozora::PA::g_epoch || !Aozora::PA::g_gameReady) return;
-        if (auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton()) {
-            if (!static_cast<RE::BSScript::IVirtualMachine*>(vm)->DispatchStaticCall("AozoraPowerArmorManager","EnsureController",
-                RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor>{}))
-                REX::ERROR("APMU: controller bootstrap dispatch failed");
-        }
-    });
+    Aozora::PA::UI::QueueTranslations();
+    Aozora::PA::Core::StartController();
 }
 bool RegisterPapyrus(RE::BSScript::IVirtualMachine* vm) {
     if (!vm) return false;
@@ -174,7 +172,7 @@ void Message(F4SE::MessagingInterface::Message* message) {
     if (!message) return;
     switch (message->type) {
     case F4SE::MessagingInterface::kGameDataReady:
-        if (message->data) Aozora::PA::UI::RegisterMenu(); break;
+        if (message->data) { Aozora::PA::UI::RegisterMenu(); Aozora::PA::UI::QueueTranslations(); } break;
     case F4SE::MessagingInterface::kPreLoadGame:
         Aozora::PA::g_gameReady = false;
         ++Aozora::PA::g_epoch;
@@ -195,11 +193,19 @@ void Message(F4SE::MessagingInterface::Message* message) {
     }
 }
 }
-std::vector<float> Aozora::PA::Core::FindWarehouseLanding(bool reposition) { return FindPrototypeLanding(reposition); }
+std::vector<float> Aozora::PA::Core::FindWarehouseLanding(bool reposition,bool checkSpace) { return FindPrototypeLanding(reposition,checkSpace); }
+
+// The SDK convenience wrapper logs missing optional plugins as errors.
+static decltype(F4SE::Impl::F4SEInterface::GetPluginInfo) queryLegacy{};
+bool Aozora::PA::Core::LegacyPluginPresent() {
+    return GetModuleHandleW(L"PowerArmorMgr.dll") || (queryLegacy && queryLegacy("PowerArmorMgr"));
+}
 
 F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* intfc) {
     F4SE::Init(intfc, {.log = true, .hook = false});
     AddMO2Log();
+    if (intfc->F4SEVersion()>=REL::Version{0,6,22,0})
+        queryLegacy=reinterpret_cast<const F4SE::Impl::F4SEInterface*>(intfc)->GetPluginInfo;
     auto* papyrus = F4SE::GetPapyrusInterface();
     auto* messaging = F4SE::GetMessagingInterface();
     if (!papyrus || !messaging || !F4SE::GetSerializationInterface() || !F4SE::GetTaskInterface()) return false;

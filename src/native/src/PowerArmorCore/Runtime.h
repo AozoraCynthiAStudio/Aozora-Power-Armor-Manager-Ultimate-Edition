@@ -25,6 +25,7 @@ struct View {
 };
 View ReadView();
 void SyncLauncher(std::uint32_t id,bool enabled,int count,bool onUse);
+void StartController();
 void Initialize(bool usePermanentTasks,bool experimentalOGDispatch);
 bool UsesNativeAliasDispatch();
 bool UsesNativeDispatch();
@@ -46,7 +47,8 @@ int AliasEpoch(int request);
 bool AliasCurrent(int request, int epoch,bool beginMove);
 RE::TESObjectREFR* AliasTarget(int request, int epoch);
 void AliasReply(RE::TESQuest* quest, int request, int epoch, int slot, RE::TESObjectREFR* ref, bool aliasExists,int moveResult=-1);
-std::vector<float> FindWarehouseLanding(bool reposition);
+std::vector<float> FindWarehouseLanding(bool reposition,bool checkSpace);
+bool LegacyPluginPresent();
 std::vector<float> WarehouseMoveDestination(int token,int epoch);
 void ScanFinished(RE::TESQuest* quest, int request, int epoch);
 }

@@ -57,6 +57,11 @@ void Repository::Protect(std::string reason) {
     protectionReason = std::move(reason);
 }
 
+static bool ValidOrigin(Action action,const Pose& pose) {
+    Pose detached{};
+    detached.resolved=false;
+    return ValidPose(pose) || (action==Action::Recall && pose==detached);
+}
 bool ValidRepository(const Repository& data) {
     std::unordered_set<std::uint32_t> ids;
     if (data.slots[0].name != "Primary Power Armor") return false;
@@ -78,7 +83,7 @@ bool ValidRepository(const Repository& data) {
             static_cast<std::uint32_t>(job.before) > 2) return false;
         if (job.phase != Phase::None) {
             if ((slot.state!=SlotState::Abnormal && ++transactions > 1) || job.action == Action::None || !job.request || !slot.frameID ||
-                !ValidPose(job.original)) return false;
+                !ValidOrigin(job.action,job.original)) return false;
             if ((job.action == Action::Store || job.action == Action::BindPrimary) && job.before != SlotState::Empty) return false;
             if (job.action == Action::Deploy && job.before != SlotState::Stored) return false;
             if ((job.action == Action::Recall || job.action == Action::UnbindPrimary) &&
@@ -119,7 +124,7 @@ const char* ErrorText(Error error) {
     case Error::AliasBindFailed: return "Alias bind/release was not verified. Records retained.";
     case Error::ReferenceMissing: return "Recorded reference not found. Bay protected.";
     case Error::FormMappingFailed: return "FormID mapping failed. Old-ID lookup and overwrite blocked.";
-    case Error::MoveFailed: return "No safe deployment position, or reference movement failed.";
+    case Error::MoveFailed: return "Power armor movement failed.";
     case Error::EnableFailed: return "Armor enable state was not verified.";
     case Error::VerificationTimeout: return "Verification timed out. Original-state recovery is required.";
     case Error::RollbackFailed: return "Rollback failed. Reference and journal protected. Recovery may be retried.";
@@ -148,7 +153,7 @@ Error Begin(Repository& data, std::uint32_t number, Action action, std::uint32_t
     if (slot.revision != revision) return Error::StaleRequest;
     for (const auto& entry : data.slots) if (entry.journal.phase != Phase::None && (&entry==&slot || entry.state!=SlotState::Abnormal)) return Error::Busy;
     if (slot.state == SlotState::Abnormal) return slot.error == Error::None ? Error::RecoveryRequired : slot.error;
-    if (!frameID || !request || !ValidPose(pose)) return Error::ReferenceMissing;
+    if (!frameID || !request || !ValidOrigin(action,pose)) return Error::ReferenceMissing;
     if (action == Action::Store || action == Action::BindPrimary) {
         if (slot.state != SlotState::Empty || slot.frameID) return Error::SlotOccupied;
         if (action == Action::BindPrimary && number != 1) return Error::InvalidSlot;

@@ -49,6 +49,17 @@
     },
     {
       "type": "section",
+      "text": "$APMU_DEPLOYMENT_OPTIONS"
+    },
+    {
+      "id": "bDeploymentSpaceCheck:General",
+      "type": "switcher",
+      "text": "$APMU_DEPLOYMENT_SPACE_CHECK",
+      "help": "$APMU_DEPLOYMENT_SPACE_HELP",
+      "valueOptions": { "sourceType": "ModSettingBool", "default": true }
+    },
+    {
+      "type": "section",
       "text": "$APMU_ACCENT_COLOR"
     },
     {

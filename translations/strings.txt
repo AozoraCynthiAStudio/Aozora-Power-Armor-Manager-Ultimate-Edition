@@ -80,7 +80,7 @@ Checking saved references. Operations are temporarily blocked.|正在检查存�
 Alias bind/release was not verified. Records retained.|绑定或解绑未通过验证，记录已保留。
 Recorded reference not found. Bay protected.|找不到原机架，仓位已保护。
 FormID mapping failed. Old-ID lookup and overwrite blocked.|机架编号无法解析，已禁止按旧编号查找或覆盖。
-No safe deployment position, or reference movement failed.|没有安全落点，或机架移动失败。
+Power armor movement failed.|动力甲移动失败。
 Armor enable state was not verified.|无法验证机架是否已启用。
 Verification timed out. Original-state recovery is required.|验证超时，需要恢复原状态。
 Rollback failed. Reference and journal protected. Recovery may be retried.|回滚失败，机架和记录已保护，可以重试恢复。
@@ -152,3 +152,9 @@ Vanilla crosshair|原版准星
 Mascot|吉祥物款
 Primary bay unbound.|已解除主仓位绑定。
 INPUT|输入
+Deployment|部署设置
+Deployment space check|部署空间检测
+Check the ground and obstacles before deploying. Turn off to attempt placement directly ahead in tight spaces or modded worlds. Armor may clip into walls, float, fall through the ground or become inaccessible. Use at your own risk.|部署前检查地面和障碍物。关闭后会尝试直接在角色前方部署，适用于狭窄区域或特殊地图。机甲可能卡墙、悬空、陷入地下或无法进入，请自行承担风险。
+No safe landing found. Try a clear, level area.|未找到安全落点，请换到平坦开阔的位置。
+Deployment position is invalid. Wait for the area to finish loading.|部署坐标无效，请等待当前区域加载完成。
+Armor reached the destination but its model did not load. Check the bay.|机甲已到位，但模型未加载，请检查仓位。

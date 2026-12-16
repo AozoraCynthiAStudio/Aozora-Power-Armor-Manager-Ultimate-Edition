@@ -95,7 +95,7 @@ foreach ($file in $runtimeSources) {
 $nativeText = Get-Content -LiteralPath (Join-Path $root 'src/native/src/main.cpp') -Raw
 $expectedRuntimePatches=@(@(10,162),@(10,163),@(10,980),@(10,984),@(11,137),@(11,159),@(11,169),@(11,191),@(11,221),@(11,240))
 Assert ($null -ne $versionDataOffset) 'Plugin version data export missing'
-Assert ([BitConverter]::ToUInt32($dll,$versionDataOffset+4) -eq (1 -shl 24)) 'Built DLL must export plugin version 1.0.0'
+Assert ([BitConverter]::ToUInt32($dll,$versionDataOffset+4) -eq ((1 -shl 24) -bor (1 -shl 4))) 'Built DLL must export plugin version 1.0.1'
 $declaredRuntimes=@()
 for($n=0;$n -lt 16;$n++){
     $packed=[BitConverter]::ToUInt32($dll,$versionDataOffset+0x210+4*$n)
@@ -120,10 +120,13 @@ $config=Get-Content (Join-Path $configPath 'config.json') -Raw | ConvertFrom-Jso
 $keys=Get-Content (Join-Path $configPath 'keybinds.json') -Raw | ConvertFrom-Json
 Assert ($config.pluginRequirements -contains 'AozoraPowerArmorManager.esp') 'MCM ESP requirement missing'
 Assert ($keys.keybinds.Count -eq 2) 'MCM menu and primary hotkeys required'
-foreach($id in 'bWarehouseLauncherEnabled:General','bPrimaryLauncherEnabled:General'){
+foreach($id in 'bWarehouseLauncherEnabled:General','bPrimaryLauncherEnabled:General','bDeploymentSpaceCheck:General'){
     $switch=$config.content | Where-Object id -CEQ $id
     Assert ($switch.type -eq 'switcher' -and $switch.valueOptions.sourceType -eq 'ModSettingBool' -and $switch.valueOptions.default) "Missing MCM launcher switch: $id"
 }
+Assert ((Get-Content (Join-Path $configPath 'settings.ini') -Raw) -match '(?m)^bDeploymentSpaceCheck=1\s*$') 'Deployment space check must default on'
+Assert ($dllStrings.Contains('APMU localization language=') -and $dllStrings.Contains('APMU capture miss') -and $dllStrings.Contains('APMU controller bootstrap') -and $dllStrings.Contains('APMU deployment rejected before movement')) 'Missing compatibility diagnostics'
+Assert ($swfText.Contains('$APMU_LANDING_UNAVAILABLE') -and $swfText.Contains('$APMU_MODEL_MISSING')) 'Deployment translations missing from compiled SWF'
 $displayOptions=@($config.content.id)
 Assert (!$config.pages) "MCM settings should use a single page"
 Assert ($displayOptions -contains 'iThemeColorMode:General' -and $displayOptions -contains 'iThemeColorPreset:General') 'MCM theme settings are missing'
@@ -185,9 +188,9 @@ Assert ($read.Contains('manager.GetAlias(0)') -and $read.Contains('bay.GetRefere
 $probe=[regex]::Match($controller,'(?s)ElseIf kind == 8(.*?)ElseIf kind == 6').Groups[1].Value
 Assert ($probe.Contains('frame.IsFurnitureInUse()') -and $probe.Contains('ReportWarehouseMove') -and
     $probe -notmatch '\.(MoveTo|Clear|ForceRefIfEmpty|EnableNoWait|SetAngle)\(') 'Native deployment probe must be read-only and check occupancy'
-Assert ($runtime.Contains('active.nativeRequested=action==Action::Deploy && nativeWarehouseDeploy && InWarehouse') -and
+Assert ($runtime.Contains('FirstRoute(InWarehouse(frame.get()),nativeWarehouseDeploy') -and $runtime.Contains('active.plan.TryOther(') -and $dllStrings.Contains('APMU deploy fallback request=') -and
     $runtime.Contains('RunNativeDeploy(ops)') -and $dllStrings.Contains('native-move-returned') -and
-    $dllStrings.Contains('native-experimental')) 'Missing native deployment selection or instrumentation'
+    $dllStrings.Contains('APMU deploy route request=') -and $dllStrings.Contains('papyrus-only') -and $runtime.Contains('nativeWarehouseDeploy?"auto":"papyrus-only"')) 'Missing native deployment selection or instrumentation'
 $managerPex=[Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $root 'build/artifacts/Scripts/AozoraPowerArmorManager.pex')))
 Assert ($managerPex.Contains('PlayInstituteBurstByID') -and $managerPex.Contains('aiFrameID') -and $managerPex.Contains('PlaceAtMe')) 'Compiled Papyrus lacks the scalar spatial rift trigger'
 & node (Join-Path $PSScriptRoot 'Verify-PapyrusRiftBridge.cjs')
@@ -250,11 +253,11 @@ $compileLog=Get-Content -LiteralPath $latestNativeLog.FullName -Raw
 Assert ($compileLog -match '\[100%\]: build ok' -and $compileLog -notmatch '(?im)^error:|error C\d+:|^FAIL ') 'Native log contains failure / missing success marker'
 $unitTestsRun=$compileLog -match '(?m)^PASS \d+ checks'
 $report = [ordered]@{
-    milestone='1.0.0'; x64DLL=$true; dllExports=$exports; swfVersion=15; as3=$hasABC; rootSymbol=$hasRootClass
+    milestone='1.0.1'; x64DLL=$true; dllExports=$exports; swfVersion=15; as3=$hasABC; rootSymbol=$hasRootClass
     papyrus=$pexInfo; noLegacyRuntimeDependencies=$true; nativeDeclarationCount=$names.Count
     unitTestsRun=$unitTestsRun
     gameTested=$false; completePhaseOne=$false; featureChainsImplemented=$true; espBuilt=$true; mcmEntries=2
-    revision='1.0.0'; cameraFocusImplemented=$true; cameraFocusGameVerified=$false; liveAimRefresh=$true; confirmationPinsTarget=$true; menuModePumpLinked=$true; servicedTimeoutPolicy=$true
+    revision='1.0.1'; cameraFocusImplemented=$true; cameraFocusGameVerified=$false; liveAimRefresh=$true; confirmationPinsTarget=$true; menuModePumpLinked=$true; servicedTimeoutPolicy=$true
     nativeMenuLoaderFirst=$true; englishSWFLiteralsIntact=$true; englishRenderingGameVerified=$false
     language='EN'; declaredRuntimeCount=$declaredRuntimes.Count; ae240Declared=$true; chinesePatchBuilt=$false
     targetSource='engine interaction or explicit visible-frame selection'; visibleFrameLineOfSightImplemented=$true

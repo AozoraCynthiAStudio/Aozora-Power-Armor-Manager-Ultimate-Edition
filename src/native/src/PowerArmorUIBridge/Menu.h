@@ -10,6 +10,8 @@ void RegisterMenu();
 void QueueToggle();
 void QueueInventoryLauncher(bool primary);
 bool NativeDeploymentEnabled();
+bool DeploymentSpaceCheck();
+void QueueTranslations();
 bool DirectPrimaryReadsEnabled();
 void ServiceInventoryLaunchers();
 void QueueClose();

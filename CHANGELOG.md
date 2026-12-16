@@ -1,3 +1,16 @@
+# v1.0.1 · 部署与召回改进 / Deployment and recall
+
+- 修复切换地图后，主动力甲可能被误判为有人使用、无法召回仓库的问题。
+  Fixed an issue where the primary suit could be flagged as occupied after changing areas, preventing recall.
+- 放宽室内落点限制。小房间里，脚边的杂物和低栏杆不再轻易挡住部署。
+  Improved deployment in tight interiors. Small objects near the feet and low railings are less likely to block placement.
+- 根据地图自动选择部署方式。如果首次尝试结束后确认机甲仍在仓库原位，会换一种方式重试一次。
+  Deployment now adapts to the current area. If the first attempt ends with the frame confirmed at its original warehouse position, the other method is tried once.
+- MCM 新增“部署空间检测”开关，默认开启。关闭后可在特殊地形尝试部署，但机甲可能卡进墙里或悬空。
+  Added a Deployment Space Check option in MCM, enabled by default. Turning it off allows placement on difficult terrain but may leave the frame stuck in a wall or floating.
+- 仓库界面和 HUD 提示会按游戏语言加载翻译，缺失的条目沿用基础语言文件中的文本。
+  The warehouse menu and HUD now use the game language and use the base language file for missing entries.
+
 # v1.0.0
 
 First official release of **Aozora Power Armor Manager Ultimate Edition**, built with Fallout 4’s native Scaleform UI (SWF / ActionScript 3).

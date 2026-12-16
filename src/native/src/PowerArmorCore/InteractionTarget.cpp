@@ -260,6 +260,10 @@ RE::NiPointer<RE::TESObjectREFR> ReadInteractionTarget(std::string& reason){
         sample.activationSource,sample.activation.count,sample.activation.valid,sample.activeRef.raw,
         sample.activeRef.id,static_cast<unsigned>(status));
     const auto target=SelectCurrentTarget(sample,reason);
+    if (!target) {
+        if(sampleEpoch!=epoch){sampleEpoch=epoch;cadence={};}
+        cadence.CaptureMiss();
+    }
     REX::INFO("APMU target selection current={:08X} reason={}",target?target->GetFormID():0,reason);
     return target;
 }

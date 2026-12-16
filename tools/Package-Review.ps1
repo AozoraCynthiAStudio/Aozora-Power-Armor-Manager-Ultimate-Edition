@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Version='1.0.0')
+param([string]$Version='1.0.1')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 if($Version -notmatch '^\d+\.\d+\.\d+$'){throw 'Invalid version'}
@@ -85,7 +85,7 @@ $reviewEntries['build/source-manifest.json']=Join-Path $root 'build/source-manif
 $review=Join-Path $release "AozoraPowerArmorManagerUE_${Version}_Review.zip"
 Write-Zip $review $reviewEntries
 $report=[ordered]@{
-    version=$Version;language='EN';readOnlyTargetProbe=$false;milestone='1.0.0';installZIP=$install;reviewZIP=$review
+    version=$Version;language='EN';readOnlyTargetProbe=$false;milestone='1.0.1';installZIP=$install;reviewZIP=$review
     installSHA256=(Get-FileHash -LiteralPath $install).Hash.ToLowerInvariant()
     reviewSHA256=(Get-FileHash -LiteralPath $review).Hash.ToLowerInvariant()
     installEntries=$files.Count;reviewEntries=$reviewEntries.Count;entryHashesVerified=$true
