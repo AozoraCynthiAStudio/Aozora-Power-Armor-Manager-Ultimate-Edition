@@ -80,3 +80,7 @@ The plugin declares support for 1.10.162, 1.10.163, 1.10.980, 1.10.984, 1.11.137
 The [native plugin](../src/native) uses F4SE, CommonLibF4 and CommonLibShared. The [menus](../src/as3) use ActionScript 3. See [Data](../Data) for Papyrus sources, MCM settings and audio.
 
 [Build guide](BUILD.md) · [MIT license](../LICENSE) · [Third-party notices](../licenses/NOTICE.md) · [Changelog](../CHANGELOG.md) · [Aozora Item Extractor Ultimate Edition](https://github.com/AozoraCynthiAStudio/Aozora-Item-Extractor-Ultimate-Edition)
+
+## [Translation Kit](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.1/AozoraPowerArmorManagerUE_1.0.1_TranslationKit.zip)
+
+Added an optional Translation Kit with an English template, 172 English–Chinese reference entries, a language file and installation guide, and an optional Node.js checker. For translators only. Do not install it as a mod. [Instructions](../tools/translation-kit/README.md) · [Language guide](../tools/translation-kit/Language-Guide.md)

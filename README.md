@@ -108,3 +108,7 @@ vendor/         CommonLibF4 与 CommonLibShared 源码
 感谢 F4SE、CommonLibF4 和 CommonLibShared 项目。原创代码、文档及素材采用 [MIT 许可](LICENSE)，第三方组件保留各自许可。
 
 [构建说明](docs/BUILD.md) · [第三方声明](licenses/NOTICE.md) · [更新记录](CHANGELOG.md) · [同系列作品：青空物品提取器终极版](https://github.com/AozoraCynthiAStudio/Aozora-Item-Extractor-Ultimate-Edition)
+
+## [翻译工具包 / Translation Kit](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.1/AozoraPowerArmorManagerUE_1.0.1_TranslationKit.zip)
+
+新增可选的译者工具包，包含英文模板、172 条中英文对照、语言文件命名与安装说明，以及可选的 Node.js 校验脚本。普通玩家无需下载，请勿作为模组安装。 [使用说明](tools/translation-kit/README.md) · [语言文件对照](tools/translation-kit/Language-Guide.md)

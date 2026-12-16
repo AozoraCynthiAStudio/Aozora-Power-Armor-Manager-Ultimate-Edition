@@ -11,6 +11,9 @@
 - 仓库界面和 HUD 提示会按游戏语言加载翻译，缺失的条目沿用基础语言文件中的文本。
   The warehouse menu and HUD now use the game language and use the base language file for missing entries.
 
+- [Translation Kit](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.1/AozoraPowerArmorManagerUE_1.0.1_TranslationKit.zip) · 新增可选的译者工具包，包含英文模板、172 条中英文对照、语言文件命名与安装说明，以及可选的 Node.js 校验脚本。普通玩家无需下载，请勿作为模组安装。
+  Added an optional Translation Kit with an English template, 172 English–Chinese reference entries, a language file and installation guide, and an optional Node.js checker. For translators only. Do not install it as a mod.
+
 # v1.0.0
 
 First official release of **Aozora Power Armor Manager Ultimate Edition**, built with Fallout 4’s native Scaleform UI (SWF / ActionScript 3).
