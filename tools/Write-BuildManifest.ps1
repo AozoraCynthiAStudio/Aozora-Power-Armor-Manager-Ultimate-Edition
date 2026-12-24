@@ -8,7 +8,7 @@ $files = Get-ChildItem -LiteralPath (Join-Path $root 'build/artifacts') -Recurse
     [ordered]@{path=$_.FullName.Substring($root.Length + 1);bytes=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant()}
 }
 [ordered]@{
-    milestone=if($probe){'S2 read-only target diagnostic; game observation pending'}else{'1.0.1 release build'}
+    milestone=if($probe){'S2 read-only target diagnostic; game observation pending'}else{'1.0.2 release build'}
     revision=$verification.revision;language=$verification.language;readOnlyTargetProbe=$probe
     artifacts=@($files)
     verificationSHA256=(Get-FileHash -LiteralPath $verificationPath).Hash.ToLowerInvariant()

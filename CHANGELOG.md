@@ -1,3 +1,11 @@
+# v1.0.2 · 操作确认与仓位改名 / Action confirmations and bay names
+
+- 在 MCM 中新增 **常规操作确认** 开关，默认开启。关闭后，在仓库中存储、部署或召回动力甲无需再次确认。<br>
+  Added **Confirm routine actions** to MCM. It’s on by default. Turn it off to store, deploy or recall power armor from the warehouse without a second prompt.
+
+- 仓位改名时，支持 **Ctrl+A** 全选、**Ctrl+C** 复制和 **Ctrl+V** 粘贴多语言文本。也可以用鼠标拖选部分文字，再复制或粘贴替换。<br>
+  When renaming a bay, use **Ctrl+A** to select all, **Ctrl+C** to copy and **Ctrl+V** to paste multilingual text. You can also drag to select part of the name, then copy it or paste over it.
+
 # v1.0.1 · 部署与召回改进 / Deployment and recall
 
 - 修复切换地图后，主动力甲可能被误判为有人使用、无法召回仓库的问题。

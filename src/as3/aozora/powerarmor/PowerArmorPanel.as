@@ -1,8 +1,11 @@
 package aozora.powerarmor {
     import flash.display.Bitmap;
     import flash.display.DisplayObject;
+    import flash.display.Graphics;
+    import flash.geom.Rectangle;
     import flash.display.Shape;
     import flash.display.Sprite;
+    import flash.events.Event;
     import flash.events.MouseEvent;
     import flash.events.FocusEvent;
     import flash.events.KeyboardEvent;
@@ -51,6 +54,10 @@ package aozora.powerarmor {
         private var overlay:Sprite;
         private var noticeOpen:Boolean=false;
         private var rowViewport:Sprite, rowsLayer:Sprite, mainScroll:Sprite, targetViewport:Sprite, targetLayer:Sprite, targetScroll:Sprite;
+        private var renameHint:TextField;
+        private var renameSelection:Shape;
+        private var paintedStart:int=-1, paintedEnd:int=-1, paintedScroll:int=-1;
+        private var paintedText:String="";
         private var mainFooter:Sprite, detailFooter:Sprite, nearbyFooter:Sprite, modalFooter:Sprite;
         private var pageText:TextField, targetName:TextField, targetDistance:TextField;
         private var mainStatus:TextField, detailStatus:TextField, nearbyStatus:TextField;
@@ -121,6 +128,10 @@ package aozora.powerarmor {
             "RENAME":"$APMU_RENAME",
             "BACK":"$APMU_BACK",
             "USE TARGET":"$APMU_USE_TARGET",
+            "Copied to clipboard.":"$APMU_COPIED",
+            "Select text before copying.":"$APMU_SELECT_BEFORE_COPY",
+            "Clipboard unavailable. Try again.":"$APMU_CLIPBOARD_ERROR",
+            "Name limit reached. Text clipped.":"$APMU_PASTE_CLIPPED",
             "CONFIRM":"$APMU_CONFIRM",
             "CANCEL":"$APMU_CANCEL",
             "SAVE":"$APMU_SAVE",
@@ -945,6 +956,10 @@ package aozora.powerarmor {
             createModal(names[action],body,false);
             var chosenName:TextField=makeText(overlay,"",60,280,245,24,15,IVORY,true);
             fit(chosenName,displaySlotName(slots[selected]),15,12,"",false);
+            if(snapshot.confirmRoutine===false && (action==1 || action==2 || action==3)) {
+                submitAction();
+                return;
+            }
             drawModalFooter([{pc:"E",pad:"A",label:"CONFIRM",fn:submitAction},{pc:"ESC",pad:"B",label:"CANCEL",fn:cancelConfirmation}]);
         }
         private function beginRename():void {
@@ -955,9 +970,12 @@ package aozora.powerarmor {
             var editorBox:Shape=new Shape();
             editorBox.graphics.beginFill(0x091319);editorBox.graphics.lineStyle(1,accent,0.8);
             editorBox.graphics.drawRect(58,224,249,34);editorBox.graphics.endFill();overlay.addChild(editorBox);
+            renameSelection=new Shape();
+            overlay.addChild(renameSelection);
             editor=makeText(overlay,"",63,231,239,22,14,IVORY,true);editor.text=draft;
             editor.selectable=true;editor.mouseEnabled=true;
             editor.type=TextFieldType.INPUT;editor.maxChars=48;
+            editor.addEventListener(Event.ENTER_FRAME,paintRenameSelection);
             editor.addEventListener(TextEvent.TEXT_INPUT,blockDefaultRenameText);
             editor.addEventListener(KeyboardEvent.KEY_DOWN,blockDefaultRenameKey);
             if(stage)stage.focus=editor;
@@ -1049,8 +1067,83 @@ package aozora.powerarmor {
         private function blockDefaultRenameKey(event:KeyboardEvent):void {
             if(editing&&!event.ctrlKey&&[8,9,13,35,36,37,39,46].indexOf(event.keyCode)>=0)event.preventDefault();
         }
+        private function splitsPair(text:String,index:int):Boolean {
+            return index>0 && index<text.length && text.charCodeAt(index-1)>=0xD800 &&
+                text.charCodeAt(index-1)<=0xDBFF && text.charCodeAt(index)>=0xDC00 && text.charCodeAt(index)<=0xDFFF;
+        }
+        // Keep the real TextField in charge of editing. Draw behind it so dragging
+        // and clipboard actions use the same selection, even with a dark GFx skin.
+        private function paintRenameSelection(event:Event=null):void {
+            if(!editor || !renameSelection)return;
+            var start:int=editor.selectionBeginIndex,end:int=editor.selectionEndIndex;
+            if(start==paintedStart && end==paintedEnd && editor.scrollH==paintedScroll && editor.text==paintedText)return;
+            paintedStart=start;paintedEnd=end;paintedScroll=editor.scrollH;paintedText=editor.text;
+            var g:Graphics=renameSelection.graphics;
+            g.clear();
+            if(start<0 || end<=start)return;
+            var all:Boolean=start==0 && end==editor.length;
+            var left:Number=2,right:Number=2+editor.textWidth;
+            if(!all) {
+                var first:Rectangle=editor.getCharBoundaries(start);
+                var last:Rectangle=editor.getCharBoundaries(end-1);
+                if(!first || !last)return;
+                left=first.left;right=last.right;
+            }
+            left=Math.max(0,left-paintedScroll-1);
+            right=Math.min(editor.width,right-paintedScroll+1);
+            if(right>left) {
+                g.beginFill(0x0067B8);
+                g.drawRect(editor.x+left,editor.y-1,right-left,editor.height+2);
+                g.endFill();
+            }
+            if(all) {
+                g.lineStyle(1.5,0x69C9FF);
+                g.drawRect(58,224,249,34);
+            }
+        }
+        public function SelectAllRename():Boolean {
+            if(!editing || !editor || !editor.length)return false;
+            if(stage)stage.focus=editor;
+            editor.setSelection(0,editor.length);
+            cacheRenameSelection();
+            paintRenameSelection();
+            if(renameHint)renameHint.text=localText("Enter a name for this storage bay.");
+            return paletteBegin==0 && paletteEnd==editor.length;
+        }
+        public function CopySucceeded():void {
+            if(editing && renameHint)renameHint.text=localText("Copied to clipboard.");
+        }
+        public function CopySelection():String {
+            if(!editing || !editor)return "";
+            if(editor.selectionBeginIndex==editor.selectionEndIndex) {
+                if(renameHint)renameHint.text=localText("Select text before copying.");
+                return "";
+            }
+            var start:int=editor.selectionBeginIndex,end:int=editor.selectionEndIndex;
+            if(splitsPair(editor.text,start))start--;
+            if(splitsPair(editor.text,end))end++;
+            return editor.text.substring(start,end);
+        }
+        public function ClipboardError():void {
+            if(editing && renameHint)renameHint.text=localText("Clipboard unavailable. Try again.");
+        }
+        public function HandlePaste(text:String):void {
+            if(!editing || !editor || !renameHint)return;
+            if(!text){ClipboardError();return;}
+            var start:int=editor.selectionBeginIndex,end:int=editor.selectionEndIndex;
+            if(splitsPair(editor.text,start))start--;
+            if(splitsPair(editor.text,end))end++;
+            var count:int=Math.min(text.length,Math.max(0,48-editor.length+end-start));
+            if(splitsPair(text,count))count--;
+            if(count>0)replaceRenameText(start,end,text.substr(0,count));
+            renameHint.text=localText(count<text.length?"Name limit reached. Text clipped.":"Enter a name for this storage bay.");
+        }
         private function replaceRenameText(start:int,end:int,value:String):void {
-            if(!editor||editor.length-(end-start)+value.length>48)return;
+            if(!editor)return;
+            if(splitsPair(editor.text,start))start--;
+            if(splitsPair(editor.text,end))end++;
+            if(editor.length-(end-start)+value.length>48)return;
+            if(renameHint)renameHint.text=localText("Enter a name for this storage bay.");
             editor.replaceText(start,end,value);
             editor.setSelection(start+value.length,start+value.length);
             paletteBegin=paletteEnd=start+value.length;
@@ -1090,6 +1183,7 @@ package aozora.powerarmor {
             rule.graphics.moveTo(60,y+49);rule.graphics.lineTo(305,y+49);overlay.addChild(rule);
             var heading:TextField=makeText(overlay,title,60,y+15,245,33,19,IVORY,true);fit(heading,title,19,15);
             var bodyText:TextField=makeText(overlay,body,60,y+57,245,rename?32:76,rename?12:14,IVORY,false);
+            if(rename)renameHint=bodyText;
             bodyText.multiline=true;bodyText.wordWrap=true;modalFooter=new Sprite();overlay.addChild(modalFooter);
         }
 
@@ -1123,7 +1217,9 @@ package aozora.powerarmor {
         }
 
         private function endOverlay():void {
-            noticeOpen=false;deploymentStatus=null;
+            if(editor)editor.removeEventListener(Event.ENTER_FRAME,paintRenameSelection);
+            renameSelection=null;paintedStart=paintedEnd=paintedScroll=-1;paintedText="";
+            noticeOpen=false;deploymentStatus=null;renameHint=null;
             if(editing&&BGSCodeObj&&BGSCodeObj.EditFocus is Function)BGSCodeObj.EditFocus(false);
             if(BGSCodeObj&&BGSCodeObj.TargetLock is Function)BGSCodeObj.TargetLock(false);
             if(stage&&editor&&stage.focus==editor)stage.focus=null;
@@ -1247,6 +1343,7 @@ package aozora.powerarmor {
                     else if(key=="end")to=editor.length;
                     else if(key=="backspace"){removeCharacter();return;}
                     else if(key=="delete"){removeCharacter(true);return;}
+                    if(splitsPair(editor.text,to))to+=(key=="left"?-1:1);
                     editor.setSelection(to,to);cacheRenameSelection();
                 }
                 return;

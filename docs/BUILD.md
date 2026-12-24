@@ -1,4 +1,4 @@
-# Building 1.0.1
+# Building 1.0.2
 
 Use a short Windows checkout path and PowerShell 7. The source archive includes the CommonLibF4 and CommonLibShared code used to compile the plugin in vendor/CommonLibF4. The project used a local CommonLibF4 base recorded as 6643dae with the OG virtual machine interface headers from [the pinned community snapshot](https://github.com/Dear-Modding-FO4/commonlibf4/tree/0cf3f59b773dc13662f5e823ff57521ed738867d). Use the bundled files to preserve this combination.
 

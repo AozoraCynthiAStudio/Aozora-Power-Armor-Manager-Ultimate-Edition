@@ -2,11 +2,11 @@
 
 **One-key deployment and recall · 50 armor bays · Keyboard, mouse and controller**
 
-[Download the English main file](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.1/AozoraPowerArmorManagerUE_1.0.1_EN_MO2.zip) · [中文](../README.md) · [Build guide](BUILD.md) · [Releases](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/latest)
+[Download the English main file](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.2/AozoraPowerArmorManagerUE_1.0.2_EN_MO2.zip) · [中文](../README.md) · [Build guide](BUILD.md) · [Releases](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/latest)
 
 Bind your favorite power armor to Bay 01. Press a hotkey to deploy it, then step out and press the same key to recall it. Name the other 49 bays to organize your collection by model, paint job or purpose.
 
-**v1.0.1** improves recall across areas and placement in tight interiors. Deployment Space Check is enabled by default in MCM. [See changes](../CHANGELOG.md).
+**v1.0.2** adds **Confirm routine actions** to MCM. Turn it off to skip storage, deployment and recall prompts. When renaming a bay, drag to select text or use Ctrl+A, Ctrl+C and Ctrl+V to select all, copy and paste multilingual text. [See changes](../CHANGELOG.md).
 
 ![The warehouse menu in Sanctuary with Bay 07 selected](images/warehouse.jpg)
 
@@ -56,8 +56,8 @@ When several frames are parked together, open **Nearby** with **T / RB**. Hover 
 ## Installation
 
 1. Install [F4SE](https://f4se.silverlock.org/) and [Address Library for F4SE Plugins](https://www.nexusmods.com/fallout4/mods/47327) for your game version. Install the [Visual C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe) if needed.
-2. Install the **[English main file](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.1/AozoraPowerArmorManagerUE_1.0.1_EN_MO2.zip)** in MO2 and enable `AozoraPowerArmorManager.esp`.
-3. For Simplified Chinese, put the matching **[CHS patch](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.1/AozoraPowerArmorManagerUE_1.0.1_CHS_Patch_MO2.zip)** below the main file in MO2’s left pane so it wins conflicts. Use a font that supports Chinese characters.
+2. Install the **[English main file](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.2/AozoraPowerArmorManagerUE_1.0.2_EN_MO2.zip)** in MO2 and enable `AozoraPowerArmorManager.esp`.
+3. For Simplified Chinese, put the matching **[CHS patch](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.2/AozoraPowerArmorManagerUE_1.0.2_CHS_Patch_MO2.zip)** below the main file in MO2’s left pane so it wins conflicts. Use a font that supports Chinese characters.
 4. Launch through F4SE. Aim at an unoccupied frame and use **Aozora Power Armor - Warehouse** in the Pip-Boy’s Aid tab.
 
 [Mod Configuration Menu](https://www.nexusmods.com/fallout4/mods/21497) is optional. It provides separate hotkeys for the warehouse and primary suit, plus appearance and audio settings.
@@ -81,6 +81,6 @@ The [native plugin](../src/native) uses F4SE, CommonLibF4 and CommonLibShared. T
 
 [Build guide](BUILD.md) · [MIT license](../LICENSE) · [Third-party notices](../licenses/NOTICE.md) · [Changelog](../CHANGELOG.md) · [Aozora Item Extractor Ultimate Edition](https://github.com/AozoraCynthiAStudio/Aozora-Item-Extractor-Ultimate-Edition)
 
-## [Translation Kit](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.1/AozoraPowerArmorManagerUE_1.0.1_TranslationKit.zip)
+## [Translation Kit](https://github.com/AozoraCynthiAStudio/Aozora-Power-Armor-Manager-Ultimate-Edition/releases/download/v1.0.2/AozoraPowerArmorManagerUE_1.0.2_TranslationKit.zip)
 
-Added an optional Translation Kit with an English template, 172 English–Chinese reference entries, a language file and installation guide, and an optional Node.js checker. For translators only. Do not install it as a mod. [Instructions](../tools/translation-kit/README.md) · [Language guide](../tools/translation-kit/Language-Guide.md)
+The optional Translation Kit includes an English template, 178 English–Chinese reference entries, a language file and installation guide, and an optional Node.js checker. For translators only. Do not install it as a mod. [Instructions](../tools/translation-kit/README.md) · [Language guide](../tools/translation-kit/Language-Guide.md)

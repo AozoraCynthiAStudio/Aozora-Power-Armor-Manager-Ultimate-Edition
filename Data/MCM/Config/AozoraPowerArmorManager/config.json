@@ -52,6 +52,13 @@
       "text": "$APMU_DEPLOYMENT_OPTIONS"
     },
     {
+      "id": "bConfirmRoutineActions:General",
+      "type": "switcher",
+      "text": "$APMU_CONFIRM_ROUTINE",
+      "help": "$APMU_CONFIRM_ROUTINE_HELP",
+      "valueOptions": { "sourceType": "ModSettingBool", "default": true }
+    },
+    {
       "id": "bDeploymentSpaceCheck:General",
       "type": "switcher",
       "text": "$APMU_DEPLOYMENT_SPACE_CHECK",

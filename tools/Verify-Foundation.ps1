@@ -95,7 +95,7 @@ foreach ($file in $runtimeSources) {
 $nativeText = Get-Content -LiteralPath (Join-Path $root 'src/native/src/main.cpp') -Raw
 $expectedRuntimePatches=@(@(10,162),@(10,163),@(10,980),@(10,984),@(11,137),@(11,159),@(11,169),@(11,191),@(11,221),@(11,240))
 Assert ($null -ne $versionDataOffset) 'Plugin version data export missing'
-Assert ([BitConverter]::ToUInt32($dll,$versionDataOffset+4) -eq ((1 -shl 24) -bor (1 -shl 4))) 'Built DLL must export plugin version 1.0.1'
+Assert ([BitConverter]::ToUInt32($dll,$versionDataOffset+4) -eq ((1 -shl 24) -bor (2 -shl 4))) 'Built DLL must export plugin version 1.0.2'
 $declaredRuntimes=@()
 for($n=0;$n -lt 16;$n++){
     $packed=[BitConverter]::ToUInt32($dll,$versionDataOffset+0x210+4*$n)
@@ -109,6 +109,7 @@ Assert ($declaredRuntimes.Count -eq 10 -and $nativeText.Contains('value.Compatib
 $declarations = Get-Content -LiteralPath (Join-Path $root 'Data/Scripts/Source/User/AozoraPowerArmorNative.psc') -Raw
 $names = [regex]::Matches($declarations,'Function\s+(\w+)\([^)]*\)\s+Global\s+Native')
 $dllStrings=[Text.Encoding]::ASCII.GetString($dll)
+Assert ($swfText.Contains('SelectAllRename') -and $swfText.Contains('CopySucceeded') -and $dllStrings.Contains('root1.Menu_mc.SelectAllRename') -and $swfText.Contains('confirmRoutine') -and $swfText.Contains('CopySelection') -and $swfText.Contains('HandlePaste') -and $dllStrings.Contains('root1.Menu_mc.CopySelection') -and $dllStrings.Contains('root1.Menu_mc.HandlePaste')) 'Confirmation preference or clipboard bridge missing'
 foreach ($name in $names) {
     $nativeName=$name.Groups[1].Value
     Assert ($nativeText.Contains('"'+$nativeName+'"')) "Native registration missing: $nativeName"
@@ -150,7 +151,7 @@ $timerBody=[regex]::Match($controller,'(?s)Event OnTimer\(.*?EndEvent').Value
 Assert ($timerBody -ne '' -and ($timerBody -match '(?s)If AozoraPowerArmorNative\.UsesPapyrusTimer\(\).*?PollAliases\(\)\s+Else') -and $runtime.Contains('if (!UsesNativeAliasDispatch()) return;') -and $timerBody.Contains('ControllerPulse(Self)')) 'Timer must not race the single native-dispatched Alias worker'
 Assert ($runtime.Contains('"PollController",callback') -and $dllStrings.Contains('PollController')) 'Controller poll dispatch absent from built DLL'
 Assert (!$runtime.Contains('player->IsInCombat()') -and !$runtime.Contains('return Error::InCombat;')) 'Combat alone must not block warehouse operations'
-Assert ($runtime.Contains('if (storedDeploy ? OccupiedKnown(frame) : Occupied(frame)) return Error::Occupied;') -and $runtime.Contains('return Error::OwnershipDenied;') -and $runtime.Contains('Error Validate(') -and $runtime.Contains('if (!IsFrame(frame)) return Error::NotPowerArmor;')) 'Frame validation, occupancy and ownership checks must remain'
+Assert ($runtime.Contains('if ((storedDeploy || boundRecall) ? OccupiedKnown(frame) : Occupied(frame)) return Error::Occupied;') -and $runtime.Contains('return Error::OwnershipDenied;') -and $runtime.Contains('Error Validate(') -and $runtime.Contains('if (!IsFrame(frame)) return Error::NotPowerArmor;')) 'Frame validation, occupancy and ownership checks must remain'
 Assert ($runtime.Contains('APMU deployed frame pending frame=') -and $runtime.Contains('const bool deployedRepair=number==1') -and $runtime.Contains('AtPose(active.frame.get(),active.destination,true)')) 'Occupancy-aware reconciliation and explicit stable deployed recovery proof required'
 Assert ($runtime.Contains('APMU reconcile transition slot=')) 'State transition diagnostics required'
 $interaction=Get-Content (Join-Path $root 'src/native/src/PowerArmorCore/InteractionTarget.cpp') -Raw
@@ -253,11 +254,11 @@ $compileLog=Get-Content -LiteralPath $latestNativeLog.FullName -Raw
 Assert ($compileLog -match '\[100%\]: build ok' -and $compileLog -notmatch '(?im)^error:|error C\d+:|^FAIL ') 'Native log contains failure / missing success marker'
 $unitTestsRun=$compileLog -match '(?m)^PASS \d+ checks'
 $report = [ordered]@{
-    milestone='1.0.1'; x64DLL=$true; dllExports=$exports; swfVersion=15; as3=$hasABC; rootSymbol=$hasRootClass
+    milestone='1.0.2'; x64DLL=$true; dllExports=$exports; swfVersion=15; as3=$hasABC; rootSymbol=$hasRootClass
     papyrus=$pexInfo; noLegacyRuntimeDependencies=$true; nativeDeclarationCount=$names.Count
     unitTestsRun=$unitTestsRun
     gameTested=$false; completePhaseOne=$false; featureChainsImplemented=$true; espBuilt=$true; mcmEntries=2
-    revision='1.0.1'; cameraFocusImplemented=$true; cameraFocusGameVerified=$false; liveAimRefresh=$true; confirmationPinsTarget=$true; menuModePumpLinked=$true; servicedTimeoutPolicy=$true
+    revision='1.0.2'; cameraFocusImplemented=$true; cameraFocusGameVerified=$false; liveAimRefresh=$true; confirmationPinsTarget=$true; menuModePumpLinked=$true; servicedTimeoutPolicy=$true
     nativeMenuLoaderFirst=$true; englishSWFLiteralsIntact=$true; englishRenderingGameVerified=$false
     language='EN'; declaredRuntimeCount=$declaredRuntimes.Count; ae240Declared=$true; chinesePatchBuilt=$false
     targetSource='engine interaction or explicit visible-frame selection'; visibleFrameLineOfSightImplemented=$true

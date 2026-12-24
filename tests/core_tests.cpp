@@ -13,6 +13,7 @@
 #define NOMINMAX
 #endif
 #include "PowerArmorUIBridge/Locale.h"
+#include "PowerArmorUIBridge/RenameClipboard.h"
 #include <iostream>
 #include <stdexcept>
 #include <limits>
@@ -101,6 +102,19 @@ void TestLanding(){
     }
 }
 int main(){try{
+    namespace Clip=UI::RenameClipboard;
+    Check(UI::ConfirmEnabled(L"1") && UI::ConfirmEnabled(L"") && UI::ConfirmEnabled(L"off")
+        && !UI::ConfirmEnabled(L"0") && !UI::ConfirmEnabled(L"FaLsE"),"routine confirmation defaults");
+    const auto paste=[](std::wstring value){value+=L'\0';return Clip::Decode(value);};
+    Check(paste(Clip::Encode("中日한글 Привет 😀"))=="中日한글 Привет 😀","clipboard Unicode round trip");
+    Check(paste(L"A\r\nB\tC\nD\x7f")== "A B C D","flatten clipboard lines");
+    Check(Clip::Decode(L"unterminated").empty() && paste(L"").empty(),"invalid clipboard blocks");
+    Check(paste(std::wstring(1,0xd800)).empty() && paste(std::wstring(1,0xdc00)).empty()
+        && Clip::Encode("\xed\xa0\x80").empty(),"invalid clipboard encodings");
+    Check(paste(std::wstring(48,L'中')+L"😀test")==std::string(Clip::Decode(std::wstring(48,L'中')+L'\0'))+"😀",
+        "bounded clipboard prefix preserves surrogate pair");
+    Check(paste(std::wstring(5000,L'A'))==std::string(49,'A'),"paste has clipping indicator");
+
     TestLanding();
     {
         using Path=Core::DeployRoute;

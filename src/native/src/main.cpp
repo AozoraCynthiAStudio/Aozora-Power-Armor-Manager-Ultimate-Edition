@@ -26,7 +26,7 @@ constexpr std::initializer_list<REL::Version> kSupportedRuntimes{
 
 extern "C" __declspec(dllexport) F4SE::PluginVersionData F4SEPlugin_Version = []() noexcept {
     F4SE::PluginVersionData value{};
-    value.PluginVersion({1, 0, 1, 0}); value.PluginName("AozoraPowerArmorManager");
+    value.PluginVersion({1, 0, 2, 0}); value.PluginName("AozoraPowerArmorManager");
     value.AuthorName("Aozora"); value.UsesAddressLibrary(true); value.UsesAddressLibraryNG(true);
     value.UsesSigScanning(false); value.IsLayoutDependent(true); value.IsLayoutDependentNG(true);
     value.HasNoStructUse(false);

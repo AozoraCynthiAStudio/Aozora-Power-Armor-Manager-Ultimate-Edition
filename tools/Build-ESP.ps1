@@ -77,7 +77,7 @@ function TransferShader([UInt32]$ID,[string]$Name,[bool]$Deploy,[uint32]$RecallP
 $header=Join-Bytes @(
     (Sub 'HEDR' (Join-Bytes @([BitConverter]::GetBytes([single]1.0),(U32 18),(U32 0x80E)))),
     (Sub 'CNAM' (Z 'Aozora')),
-    (Sub 'SNAM' (Z 'Aozora Power Armor Manager Ultimate Edition 1.0.1')),
+    (Sub 'SNAM' (Z 'Aozora Power Armor Manager Ultimate Edition 1.0.2')),
     (Sub 'MAST' (Z 'Fallout4.esm')),(Sub 'DATA' ([byte[]]::new(8)))
 )
 $script='APAMController'

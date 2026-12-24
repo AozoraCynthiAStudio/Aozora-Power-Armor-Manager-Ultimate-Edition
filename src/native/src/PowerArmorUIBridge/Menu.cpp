@@ -23,6 +23,7 @@
 #include "Scaleform/G/GFx_ASMovieRootBase.h"
 #include "Scaleform/G/GFx_Viewport.h"
 #include <Windows.h>
+#include "RenameClipboard.h"
 #include <mmsystem.h>
 #include <fstream>
 #include <mutex>
@@ -458,6 +459,9 @@ public:
         Core::SetInteractionProbeMenu(true);
         epoch_ = g_epoch;
         const auto settings=(GameRoot()/"Data/MCM/Settings/AozoraPowerArmorManager.ini").wstring();
+        wchar_t confirm[32]{};
+        GetPrivateProfileStringW(L"General",L"bConfirmRoutineActions",L"1",confirm,32,settings.c_str());
+        confirmRoutine_=ConfirmEnabled(confirm);
         markerStyle_=GetPrivateProfileIntW(L"General",L"iTargetMarkerStyle",1,settings.c_str())==0?0u:1u;
         reopenAfterConsoleEpoch.store(0);consoleClosedEpoch.store(0);
         {std::lock_guard lock(fenceMutex);RestoreLayer(releaseLayer);heldButtons.Clear();}
@@ -555,8 +559,33 @@ public:
         if (editing_ && event->device==RE::INPUT_DEVICE::kKeyboard) {
             const auto button=event->GetBSButtonCode();
             using Key=RE::BS_BUTTON_CODE;
-            if ((GetAsyncKeyState(VK_CONTROL)&0x8000)!=0 &&
-                (button==Key::kA || button==Key::kC || button==Key::kV || button==Key::kX)) {
+            const bool ctrl=(GetAsyncKeyState(VK_CONTROL)&0x8000)!=0;
+            if (ctrl && !(GetAsyncKeyState(VK_MENU)&0x8000) && (button==Key::kA || button==Key::kC || button==Key::kV)) {
+                if (!yielded_ && OnStack() && epoch_==g_epoch && g_gameReady && uiMovie && uiMovie->asMovieRoot) {
+                    Scaleform::GFx::Value value;
+                    if (button==Key::kA) {
+                        const bool invoked=uiMovie->Invoke("root1.Menu_mc.SelectAllRename",&value,
+                            static_cast<const Scaleform::GFx::Value*>(nullptr),0);
+                        REX::INFO("APMU rename select-all invoked={} selected={}",invoked,
+                            invoked && value.IsBoolean() && value.GetBoolean());
+                    } else if (button==Key::kC) {
+                        const bool invoked=uiMovie->Invoke("root1.Menu_mc.CopySelection",&value,
+                            static_cast<const Scaleform::GFx::Value*>(nullptr),0);
+                        const auto* selected=invoked && value.IsString()?value.GetString():nullptr;
+                        const bool copied=selected && *selected && RenameClipboard::Write(selected);
+                        REX::INFO("APMU rename copy invoked={} selection={} written={}",invoked,
+                            selected && *selected,copied);
+                        if (copied) Invoke("root1.Menu_mc.CopySucceeded");
+                        else if (!selected || *selected) Invoke("root1.Menu_mc.ClipboardError");
+                    } else {
+                        const auto text=RenameClipboard::Read();
+                        uiMovie->asMovieRoot->CreateString(&value,text.c_str());
+                        Invoke("root1.Menu_mc.HandlePaste",&value,1);
+                    }
+                }
+                return;
+            }
+            if (ctrl && button==Key::kX) {
                 const_cast<RE::ButtonEvent*>(event)->handled=RE::InputEvent::HANDLED_RESULT::kUnhandled;
                 RE::IMenu::OnButtonEvent(event);
                 return;
@@ -611,6 +640,8 @@ public:
         if (!event) return;
         const_cast<RE::CharacterEvent*>(event)->handled = RE::InputEvent::HANDLED_RESULT::kStop;
         if (!editing_ || event->charCode < 0x20 || event->charCode > 0x10ffff) return;
+        if ((event->charCode=='a' || event->charCode=='A' || event->charCode=='v' || event->charCode=='V' || event->charCode=='c' || event->charCode=='C') &&
+            (GetAsyncKeyState(VK_CONTROL)&0x8000) && !(GetAsyncKeyState(VK_MENU)&0x8000)) return;
         const auto opening=pendingOpeningChar_;
         pendingOpeningChar_=0;
         if (opening && (event->charCode==opening || event->charCode==opening-32)) return;
@@ -668,6 +699,7 @@ public:
         snapshot.SetMember("protocol",Scaleform::GFx::Value(2));
         snapshot.SetMember("probeOnly",Scaleform::GFx::Value(Core::kReadOnlyTargetProbe));
         snapshot.SetMember("protectedData", Scaleform::GFx::Value(data.protectedData));
+        snapshot.SetMember("confirmRoutine",Scaleform::GFx::Value(confirmRoutine_));
         snapshot.SetMember("ready",Scaleform::GFx::Value(view.ready));
         snapshot.SetMember("deploymentSlow",Scaleform::GFx::Value(view.deploymentSlow));
         snapshot.SetMember("cancelDeploymentRequest",Scaleform::GFx::Value(view.cancelDeploymentRequest));
@@ -783,6 +815,7 @@ private:
     }
     std::uint32_t markerStyle_{1};
     unsigned pendingOpeningChar_{0};
+    bool confirmRoutine_{true};
     bool editing_{false},yielded_{false},scrollable_{false};
 };
 void QueueConsoleReopen(std::uint64_t epoch,unsigned attempt=0){

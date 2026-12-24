@@ -1,4 +1,4 @@
-# 1.0.1 · Language files / 语言文件对照
+# 1.0.2 · Language files / 语言文件对照
 
 **Match the active game setting.** Check [General] sLanguage in the active Fallout4.ini, including the MO2 profile if applicable. Confirm the effective value in the plugin log under APMU localization language=. A translated game can still report en. No separate language INI is required.
 
@@ -43,7 +43,7 @@ For sLanguage=ru, ship _ru.txt only. For sLanguage=en with a Russian overhaul, o
 ## Format and checks / 格式与检查
 
 Use **UTF-16 LE with BOM** and one TAB per entry. Only the custom menu and HUD reader additionally accepts UTF-8 with or without BOM. Restart Fallout 4 after changing files.
-发布时推荐完整 172 条 UTF-16 LE BOM 表。每行保留原键、一个 Tab 和译文。CSV 只作对照，不要直接放进游戏。改完彻底重启。
+发布时推荐完整 178 条 UTF-16 LE BOM 表。每行保留原键、一个 Tab 和译文。CSV 只作对照，不要直接放进游戏。改完彻底重启。
 
     node check.cjs ru translated.txt
     node check.cjs ru translated.txt MyPatch
