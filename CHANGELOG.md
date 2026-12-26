@@ -1,3 +1,11 @@
+# v1.0.5 · 语音设置与移动修复 / Voice settings and movement fix
+
+- MCM 新增独立的「语音」页面，六项语音提示均可单独开关，并可减少连续操作时的重复播报。  
+  The new Voice page in MCM lets you toggle each of the six announcements and reduce repeated lines during rapid actions.
+
+- 优化装甲库关闭时的输入处理，修复了偶尔无法移动的问题。  
+  Improved input handling when closing the warehouse to fix an issue that could leave your character unable to move.
+
 # v1.0.2 · 操作确认与仓位改名 / Action confirmations and bay names
 
 - 在 MCM 中新增 **常规操作确认** 开关，默认开启。关闭后，在仓库中存储、部署或召回动力甲无需再次确认。<br>

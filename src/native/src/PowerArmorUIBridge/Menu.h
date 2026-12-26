@@ -1,7 +1,8 @@
 #pragma once
 #include <string>
+#include "VoicePolicy.h"
 namespace Aozora::PA::UI {
-enum class Voice { Open, Close, Store, Deploy, SummonPrimary, RecallPrimary };
+void UpgradeVoiceSettings();
 std::string LocalizeHUDMessage(const std::string& message);
 void PlayVoice(Voice event);
 void PlayDeployStart();

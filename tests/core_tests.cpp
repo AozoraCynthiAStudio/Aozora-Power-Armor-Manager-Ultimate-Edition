@@ -1,4 +1,5 @@
 #include "PowerArmorCore/Repository.h"
+#include "PowerArmorUIBridge/VoicePolicy.h"
 #include "PowerArmorCore/Landing.h"
 #include "PowerArmorCore/MarkerSettle.h"
 #include "PowerArmorCore/ServiceClock.h"
@@ -102,6 +103,30 @@ void TestLanding(){
     }
 }
 int main(){try{
+    {
+        using namespace std::chrono_literals;
+        UI::VoicePolicy voice;
+        const std::chrono::steady_clock::time_point t{};
+        using V = UI::Voice;
+        Check(voice.Allow(t,1,V::Open,true,true),"first open");
+        Check(!voice.Allow(t+1s,1,V::Close,true,true),"quick close quiet");
+        Check(voice.Allow(t+2s,1,V::Store,true,true),"first store independent of UI");
+        Check(voice.Allow(t+3s,1,V::Deploy,true,true),"first deploy independent of store");
+        Check(!voice.Allow(t+4s,1,V::Open,true,true),"reopen quiet");
+        Check(!voice.Allow(t+6s,1,V::Store,true,true),"store quiet across reopen");
+        Check(!voice.Allow(t+7s,1,V::Deploy,true,true),"deploy quiet across reopen");
+        Check(voice.Allow(t+8s,1,V::SummonPrimary,true,true) && voice.Allow(t+8s,1,V::SummonPrimary,true,true),"primary deploy exempt");
+        Check(voice.Allow(t+8s,1,V::RecallPrimary,true,true) && !voice.Allow(t+8s,1,V::RecallPrimary,false,true),"primary respects switch");
+        Check(voice.Allow(t+9s,1,V::Close,true,true),"warehouse boundary independent of armor");
+        Check(!voice.Allow(t+10s,1,V::Store,true,true),"batch extends quiet period");
+        Check(!voice.Allow(t+11s,1,V::Deploy,false,true) && voice.Allow(t+12s,1,V::Deploy,true,true),"disabled events do not extend timer");
+        Check(voice.Allow(t+15s,1,V::Store,true,true),"store resumes after five seconds");
+        Check(voice.Allow(t+15s,2,V::Store,true,true),"new session resets history");
+        Check(voice.Allow(t+15s,2,V::Store,true,false) && !voice.Allow(t+15s,2,V::Store,false,false),"repeat switch bypasses only cooldown");
+        Check(voice.Allow(t+15s,2,V::Store,true,true),"no stale timer after bypass");
+        Check(!UI::LegacyVoice{0,false}.Enabled() && !UI::LegacyVoice{3,true}.Enabled(),"legacy off and mute");
+        Check(UI::LegacyVoice{4,false}.Index()==3 && UI::LegacyVoice{1,false}.Index()==0,"legacy voice pack mapping");
+    }
     namespace Clip=UI::RenameClipboard;
     Check(UI::ConfirmEnabled(L"1") && UI::ConfirmEnabled(L"") && UI::ConfirmEnabled(L"off")
         && !UI::ConfirmEnabled(L"0") && !UI::ConfirmEnabled(L"FaLsE"),"routine confirmation defaults");
@@ -574,6 +599,13 @@ int main(){try{
     Check(probeRate.ReportDue(probeTime+std::chrono::seconds(5),"same"),"probe heartbeat remains visible at 5 seconds");
     Check(probeRate.ReportDue(probeTime+std::chrono::milliseconds(5001),"different"),"target change logs without waiting another heartbeat");
     probeRate={};Check(probeRate.SampleDue(probeTime),"load reset permits immediate fresh sampling");
+    UI::HeldButtons lostRelease;
+    lostRelease.Observe(1,256,true);
+    for(int i=0;i<120;++i) {
+        Check(!lostRelease.ShouldFence(0,17,i==0) && !lostRelease.ShouldFence(2,17,i==0),
+              "lost pointer release must not swallow keyboard or controller movement");
+    }
+    Check(!lostRelease.ShouldFence(1,256,true) && lostRelease.Empty(),"new click recovers missing pointer up");
     UI::HeldButtons transitionKeys;transitionKeys.Observe(0,69,true);
     Check(!transitionKeys.ShouldFence(0,1,true) && !transitionKeys.ShouldFence(2,69,false),"release fence cannot claim unrelated mouse/gamepad events");
     Check(transitionKeys.ShouldFence(0,69,false),"original held repeat/up is consumed until release");

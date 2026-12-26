@@ -561,7 +561,7 @@ void Finish(bool rollback = false) {
         const auto error = Commit(repo,active.slot,active.request,true,true);
         Result(error,"Armor operation verified and complete.");
         if (error == Error::None && !active.reconcileOnly) {
-            if (action == Action::Store) UI::PlayVoice(UI::Voice::Store);
+            if (action == Action::Store) UI::PlayVoice(active.slot == 1 ? UI::Voice::RecallPrimary : UI::Voice::Store);
             if (action == Action::Recall) UI::PlayVoice(UI::Voice::RecallPrimary);
             if (action == Action::Deploy) {
                 UI::PlayVoice(active.slot == 1 ? UI::Voice::SummonPrimary : UI::Voice::Deploy);

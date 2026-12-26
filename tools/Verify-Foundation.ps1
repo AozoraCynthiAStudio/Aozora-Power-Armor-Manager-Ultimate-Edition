@@ -95,7 +95,7 @@ foreach ($file in $runtimeSources) {
 $nativeText = Get-Content -LiteralPath (Join-Path $root 'src/native/src/main.cpp') -Raw
 $expectedRuntimePatches=@(@(10,162),@(10,163),@(10,980),@(10,984),@(11,137),@(11,159),@(11,169),@(11,191),@(11,221),@(11,240))
 Assert ($null -ne $versionDataOffset) 'Plugin version data export missing'
-Assert ([BitConverter]::ToUInt32($dll,$versionDataOffset+4) -eq ((1 -shl 24) -bor (2 -shl 4))) 'Built DLL must export plugin version 1.0.2'
+Assert ([BitConverter]::ToUInt32($dll,$versionDataOffset+4) -eq ((1 -shl 24) -bor (5 -shl 4))) 'Built DLL must export plugin version 1.0.5'
 $declaredRuntimes=@()
 for($n=0;$n -lt 16;$n++){
     $packed=[BitConverter]::ToUInt32($dll,$versionDataOffset+0x210+4*$n)
@@ -129,7 +129,11 @@ Assert ((Get-Content (Join-Path $configPath 'settings.ini') -Raw) -match '(?m)^b
 Assert ($dllStrings.Contains('APMU localization language=') -and $dllStrings.Contains('APMU capture miss') -and $dllStrings.Contains('APMU controller bootstrap') -and $dllStrings.Contains('APMU deployment rejected before movement')) 'Missing compatibility diagnostics'
 Assert ($swfText.Contains('$APMU_LANDING_UNAVAILABLE') -and $swfText.Contains('$APMU_MODEL_MISSING')) 'Deployment translations missing from compiled SWF'
 $displayOptions=@($config.content.id)
-Assert (!$config.pages) "MCM settings should use a single page"
+Assert ($config.pages.Count -eq 1 -and $config.pages[0].pageDisplayName -ceq '$APMU_VOICE') 'Missing Voice page'
+$voiceIds=@($config.pages[0].content.id)
+foreach($id in 'bUseVoice','iVoicePackIndex','bReduceVoiceRepeats','bVoiceOpen','bVoiceClose','bVoiceStore','bVoiceDeploy','bVoiceSummonPrimary','bVoiceRecallPrimary'){
+    Assert ($voiceIds -ccontains ($id+':General') -and $displayOptions -cnotcontains ($id+':General')) "Incorrect voice control: $id"
+}
 Assert ($displayOptions -contains 'iThemeColorMode:General' -and $displayOptions -contains 'iThemeColorPreset:General') 'MCM theme settings are missing'
 $manager=Get-Content (Join-Path $root 'Data/Scripts/Source/User/AozoraPowerArmorManager.psc') -Raw
 $controller=Get-Content (Join-Path $root 'Data/Scripts/Source/User/APAMController.psc') -Raw
@@ -254,11 +258,11 @@ $compileLog=Get-Content -LiteralPath $latestNativeLog.FullName -Raw
 Assert ($compileLog -match '\[100%\]: build ok' -and $compileLog -notmatch '(?im)^error:|error C\d+:|^FAIL ') 'Native log contains failure / missing success marker'
 $unitTestsRun=$compileLog -match '(?m)^PASS \d+ checks'
 $report = [ordered]@{
-    milestone='1.0.2'; x64DLL=$true; dllExports=$exports; swfVersion=15; as3=$hasABC; rootSymbol=$hasRootClass
+    milestone='1.0.5'; x64DLL=$true; dllExports=$exports; swfVersion=15; as3=$hasABC; rootSymbol=$hasRootClass
     papyrus=$pexInfo; noLegacyRuntimeDependencies=$true; nativeDeclarationCount=$names.Count
     unitTestsRun=$unitTestsRun
     gameTested=$false; completePhaseOne=$false; featureChainsImplemented=$true; espBuilt=$true; mcmEntries=2
-    revision='1.0.2'; cameraFocusImplemented=$true; cameraFocusGameVerified=$false; liveAimRefresh=$true; confirmationPinsTarget=$true; menuModePumpLinked=$true; servicedTimeoutPolicy=$true
+    revision='1.0.5'; cameraFocusImplemented=$true; cameraFocusGameVerified=$false; liveAimRefresh=$true; confirmationPinsTarget=$true; menuModePumpLinked=$true; servicedTimeoutPolicy=$true
     nativeMenuLoaderFirst=$true; englishSWFLiteralsIntact=$true; englishRenderingGameVerified=$false
     language='EN'; declaredRuntimeCount=$declaredRuntimes.Count; ae240Declared=$true; chinesePatchBuilt=$false
     targetSource='engine interaction or explicit visible-frame selection'; visibleFrameLineOfSightImplemented=$true

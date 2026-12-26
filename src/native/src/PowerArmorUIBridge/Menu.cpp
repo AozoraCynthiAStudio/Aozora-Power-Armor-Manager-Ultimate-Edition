@@ -53,8 +53,7 @@ std::atomic<std::uint64_t> reopenAfterConsoleEpoch{0},consoleClosedEpoch{0};
 std::atomic_bool refreshPending{false};
 std::atomic_bool markerRefreshPending{false};
 HeldButtons heldButtons;
-RE::BSTSmartPointer<RE::BSInputEnableLayer> releaseLayer;
-std::uint64_t releaseEpoch=0;
+std::optional<std::uint64_t> releaseEpoch;
 bool fenceRegistered=false;
 bool menuEventsRegistered=false;
 std::mutex fenceMutex;
@@ -119,27 +118,29 @@ ThemeColor ReadThemeColor() {
 }
 void RestoreLayer(RE::BSTSmartPointer<RE::BSInputEnableLayer>& layer) {
     if(layer){
-        if(auto* manager=RE::BSInputEnableManager::GetSingleton())
-            manager->EnableUserEvent(layer->layerID,RE::UserEvents::USER_EVENT_FLAG::kAll,true,RE::UserEvents::SENDER_ID::kMenu);
+        const auto id = layer->layerID;
+        auto* manager = RE::BSInputEnableManager::GetSingleton();
+        const bool restored = manager && manager->EnableUserEvent(id,RE::UserEvents::USER_EVENT_FLAG::kAll,true,RE::UserEvents::SENDER_ID::kMenu);
         layer.reset();
+        REX::INFO("APMU warehouse input released layer={} restored={} held={}", id, restored, !heldButtons.Empty());
     }
 }
 class ReleaseFence final:public RE::BSInputEventUser {
 public:
     bool ShouldHandleEvent(const RE::InputEvent* event) override {
         std::lock_guard lock(fenceMutex);
-        if(!releaseLayer)return false;
-        if(releaseEpoch!=g_epoch || !g_gameReady){RestoreLayer(releaseLayer);heldButtons.Clear();return false;}
+        if(!releaseEpoch)return false;
+        if(*releaseEpoch!=g_epoch || !g_gameReady){releaseEpoch.reset();heldButtons.Clear();return false;}
         if(auto* devices=RE::BSInputDeviceManager::GetSingleton())
             for(std::uint32_t device=0;device<3;++device)
                 if(!devices->devices[device] || !devices->devices[device]->IsConnected())heldButtons.RemoveDevice(device);
-        if(heldButtons.Empty()){RestoreLayer(releaseLayer);return false;}
+        if(heldButtons.Empty()){releaseEpoch.reset();return false;}
         if(!event || event->eventType!=RE::INPUT_EVENT_TYPE::kButton)return false;
         const auto* button=static_cast<const RE::ButtonEvent*>(event);
         const auto device=static_cast<std::uint32_t>(button->device.get());
         const auto code=static_cast<std::uint32_t>(button->GetBSButtonCode());
         const bool consume=heldButtons.ShouldFence(device,code,button->QJustPressed());
-        if(heldButtons.Empty())RestoreLayer(releaseLayer);
+        if(heldButtons.Empty())releaseEpoch.reset();
         return consume;
     }
     void OnButtonEvent(const RE::ButtonEvent* event) override {
@@ -148,7 +149,7 @@ public:
         if(!event->QPressed())heldButtons.Observe(static_cast<std::uint32_t>(event->device.get()),
             static_cast<std::uint32_t>(event->GetBSButtonCode()),false);
         const_cast<RE::ButtonEvent*>(event)->handled=RE::InputEvent::HANDLED_RESULT::kStop;
-        if(heldButtons.Empty())RestoreLayer(releaseLayer);
+        if(heldButtons.Empty())releaseEpoch.reset();
     }
 };
 ReleaseFence releaseFence;
@@ -464,7 +465,7 @@ public:
         confirmRoutine_=ConfirmEnabled(confirm);
         markerStyle_=GetPrivateProfileIntW(L"General",L"iTargetMarkerStyle",1,settings.c_str())==0?0u:1u;
         reopenAfterConsoleEpoch.store(0);consoleClosedEpoch.store(0);
-        {std::lock_guard lock(fenceMutex);RestoreLayer(releaseLayer);heldButtons.Clear();}
+        {std::lock_guard lock(fenceMutex);releaseEpoch.reset();heldButtons.Clear();}
         if (!g_gameReady || !uiMovie || !uiMovie->asMovieRoot) { CloseNow(); return; }
         auto* manager = RE::BSInputEnableManager::GetSingleton();
         using Flag = RE::UserEvents::USER_EVENT_FLAG;
@@ -501,7 +502,7 @@ public:
         yielded_=true;SetEditFocus(false);scrollable_=false;
         {
             std::lock_guard lock(fenceMutex);
-            RestoreLayer(layer_);RestoreLayer(releaseLayer);heldButtons.Clear();
+            RestoreLayer(layer_);releaseEpoch.reset();heldButtons.Clear();
         }
         REX::INFO("APMU input yielded to {}; warehouse closing, core operation retained",name);
         CloseNow();
@@ -781,9 +782,14 @@ private:
     void ReleaseInput() {
         std::lock_guard lock(fenceMutex);
         if (layer_) {
-            if(epoch_==g_epoch && g_gameReady && !heldButtons.Empty()){
-                releaseLayer=layer_;releaseEpoch=epoch_;layer_.reset();
-            }else{RestoreLayer(layer_);heldButtons.Clear();}
+            // Lost button-up events must never keep gameplay disabled.
+            RestoreLayer(layer_);
+            if (epoch_ == g_epoch && g_gameReady && !heldButtons.Empty()) {
+                releaseEpoch = epoch_;
+            } else {
+                releaseEpoch.reset();
+                heldButtons.Clear();
+            }
         }
     }
     RE::BSTSmartPointer<RE::BSInputEnableLayer> layer_;
@@ -892,7 +898,7 @@ public:
             auto* ui=RE::UI::GetSingleton();auto other=ui?ui->GetMenu(RE::BSFixedString(name.c_str())):nullptr;
             if((other && other->IsMenuDisplayEnabled() && !IsPassiveHudMenu(*other)) || name=="PauseMenu" || name=="Console" || name=="DialogueMenu"){
                 if(menu && menu->OnStack())menu->YieldToOtherMenu(name.c_str());
-                std::lock_guard lock(fenceMutex);RestoreLayer(releaseLayer);heldButtons.Clear();
+                std::lock_guard lock(fenceMutex);releaseEpoch.reset();heldButtons.Clear();
             }
         });
         return RE::BSEventNotifyControl::kContinue;
@@ -1137,8 +1143,8 @@ void QueueClose() {
     const auto epoch = g_epoch.load();
     if (auto* tasks = F4SE::GetTaskInterface()) tasks->AddUITask([epoch] {
         if(epoch==g_epoch){
-            {std::lock_guard lock(fenceMutex);if(!g_gameReady || (releaseLayer && releaseEpoch!=g_epoch)){
-                RestoreLayer(releaseLayer);heldButtons.Clear();
+            {std::lock_guard lock(fenceMutex);if(!g_gameReady || (releaseEpoch && *releaseEpoch!=g_epoch)){
+                releaseEpoch.reset();heldButtons.Clear();
             }}
             CloseNow();
         }
@@ -1252,23 +1258,51 @@ void PlayDeployStart() {
     const auto file=GameRoot()/L"Data/Sound/FX/PowerArmorMgr/DeployStart.wav";
     ::PlaySoundW(file.c_str(),nullptr,SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
 }
+static LegacyVoice ReadLegacyVoice(const wchar_t* file) {
+    return {GetPrivateProfileIntW(L"General", L"iVoicePack", 1, file),
+        GetPrivateProfileIntW(L"General", L"bMuteWarehouseVoice", 0, file) != 0};
+}
+
+void UpgradeVoiceSettings() {
+    const auto file = (GameRoot() / "Data/MCM/Settings/AozoraPowerArmorManager.ini").wstring();
+    const auto old = ReadLegacyVoice(file.c_str());
+    // Seed only non-default values. Never overwrite a choice made in the new MCM.
+    const auto seed = [&](const wchar_t* key, unsigned value) {
+        wchar_t existing[32]{};
+        if (GetPrivateProfileStringW(L"General", key, L"", existing, 32, file.c_str())) return;
+        if (!WritePrivateProfileStringW(L"General", key, std::to_wstring(value).c_str(), file.c_str()))
+            REX::WARN("APMU voice settings migration failed error={}", GetLastError());
+    };
+    if (!old.Enabled()) seed(L"bUseVoice", 0);
+    if (old.Index()) seed(L"iVoicePackIndex", old.Index());
+    if (GetPrivateProfileIntW(L"General", L"iVoiceInterval", 2, file.c_str()) == 0)
+        seed(L"bReduceVoiceRepeats", 0);
+}
+
 void PlayVoice(Voice event) {
     static std::mutex mutex;
     static std::vector<char> playing;
     const std::scoped_lock lock(mutex);
     const auto root = GameRoot();
     const auto settings = (root / "Data/MCM/Settings/AozoraPowerArmorManager.ini").wstring();
-    const bool muted = GetPrivateProfileIntW(L"General", L"bMuteWarehouseVoice", 0, settings.c_str()) != 0;
-    const auto pack = GetPrivateProfileIntW(L"General", L"iVoicePack", 1, settings.c_str());
-    if (!::PlaySoundW(nullptr, nullptr, 0)) return;
-    playing.clear();
+    const auto old = ReadLegacyVoice(settings.c_str());
+    if (!GetPrivateProfileIntW(L"General", L"bUseVoice", old.Enabled(), settings.c_str())) return;
+    const auto pack = GetPrivateProfileIntW(L"General", L"iVoicePackIndex", static_cast<int>(old.Index()), settings.c_str());
     constexpr std::array voices{L"en_female", L"en_male", L"chs_female", L"chs_male"};
-    if (muted || pack < 1 || pack > voices.size()) return;
+    if (pack >= voices.size()) return;
 
     constexpr std::array names{L"ui_open.wav", L"ui_close.wav", L"ui_store.wav",
         L"ui_deploy.wav", L"primary_summon.wav", L"primary_recall.wav"};
-    const auto name = names[static_cast<std::size_t>(event)];
-    const auto file = root / "Data/Sound/FX/PowerArmorMgr/Voice" / voices[pack - 1] / name;
+    constexpr std::array switches{L"bVoiceOpen", L"bVoiceClose", L"bVoiceStore",
+        L"bVoiceDeploy", L"bVoiceSummonPrimary", L"bVoiceRecallPrimary"};
+    static_assert(names.size() == switches.size());
+    const auto index = static_cast<std::size_t>(event);
+    const bool enabled = GetPrivateProfileIntW(L"General", switches[index], 1, settings.c_str()) != 0;
+    const bool reduce = GetPrivateProfileIntW(L"General", L"bReduceVoiceRepeats", 1, settings.c_str()) != 0;
+    static VoicePolicy policy;
+    if (!policy.Allow(std::chrono::steady_clock::now(), g_epoch.load(), event, enabled, reduce)) return;
+    const auto name = names[index];
+    const auto file = root / "Data/Sound/FX/PowerArmorMgr/Voice" / voices[pack] / name;
     std::ifstream input(file, std::ios::binary | std::ios::ate);
     const auto size = input ? input.tellg() : std::streampos{-1};
     if (size < 44 || size > 1024 * 1024) {
@@ -1279,6 +1313,7 @@ void PlayVoice(Voice event) {
     input.seekg(0);
     if (!input.read(clip.data(), static_cast<std::streamsize>(clip.size()))) return;
     // WinMM retains the WAV buffer for async playback.
+    if (!::PlaySoundW(nullptr, nullptr, 0)) return;
     playing = std::move(clip);
     const bool started = ::PlaySoundW(reinterpret_cast<LPCWSTR>(playing.data()), nullptr,
         SND_MEMORY | SND_ASYNC | SND_NODEFAULT) != FALSE;

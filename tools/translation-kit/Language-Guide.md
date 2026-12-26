@@ -1,4 +1,4 @@
-# 1.0.2 · Language files / 语言文件对照
+# 1.0.5 · Language files / 语言文件对照
 
 **Match the active game setting.** Check [General] sLanguage in the active Fallout4.ini, including the MO2 profile if applicable. Confirm the effective value in the plugin log under APMU localization language=. A translated game can still report en. No separate language INI is required.
 
@@ -27,8 +27,8 @@ Install loose files under `Data/Interface/Translations/`. In a MO2 archive, star
 | zh-hans | 简体中文 | AozoraPowerArmorManager_zh-hans.txt | en → cn → zh-hans |
 | de_DE | Deutsch | AozoraPowerArmorManager_de_de.txt | en → de → de_de |
 
-**Russian example / 俄语示例**
-For sLanguage=ru, ship _ru.txt only. For sLanguage=en with a Russian overhaul, offer a separate, complete _en.txt override. The plugin does not detect a Russian overhaul by looking for _ru.txt.
+**Russian example / 俄语示例**  
+For sLanguage=ru, ship _ru.txt only. For sLanguage=en with a Russian overhaul, offer a separate, complete _en.txt override. The plugin does not detect a Russian overhaul by looking for _ru.txt.  
 游戏设置为 ru 时只提供俄文 _ru.txt 即可。英文本体加俄化且仍为 en 时，提供完整的俄文 _en.txt 覆盖版。官方中文补丁同时放置 _en.txt 和 _cn.txt，适配两类环境。不要混装多个覆盖 _en.txt 的语言包。
 
 ## What gets translated? / 翻译范围
@@ -42,12 +42,12 @@ For sLanguage=ru, ship _ru.txt only. For sLanguage=en with a Russian overhaul, o
 
 ## Format and checks / 格式与检查
 
-Use **UTF-16 LE with BOM** and one TAB per entry. Only the custom menu and HUD reader additionally accepts UTF-8 with or without BOM. Restart Fallout 4 after changing files.
-发布时推荐完整 178 条 UTF-16 LE BOM 表。每行保留原键、一个 Tab 和译文。CSV 只作对照，不要直接放进游戏。改完彻底重启。
+Use **UTF-16 LE with BOM** and one TAB per entry. Only the custom menu and HUD reader additionally accepts UTF-8 with or without BOM. Restart Fallout 4 after changing files.  
+发布时推荐完整 189 条 UTF-16 LE BOM 表。每行保留原键、一个 Tab 和译文。CSV 只作对照，不要直接放进游戏。改完彻底重启。
 
     node check.cjs ru translated.txt
     node check.cjs ru translated.txt MyPatch
     node check.cjs en translated.txt MyEnglishOverride
 
-The last command targets a game still set to en. Translate all keys in a base override.
+The last command targets a game still set to en. Translate all keys in a base override.  
 最后一条生成英文环境的覆盖文件。生成器用英文模板补齐缺词，请核对检查报告。
